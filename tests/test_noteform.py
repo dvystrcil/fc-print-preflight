@@ -12,7 +12,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(HERE, ".."), os.path.join(HERE, "../../freecad")]
 import printnote as pn
-from printchain_wb import noteform as nf
+from print_preflight import noteform as nf
 
 EXAMPLE = os.path.join(HERE, "../../chain/example/wall-hook.print.json")
 

@@ -1,7 +1,9 @@
-# Print Chain: a FreeCAD workbench
+# Print Preflight: a FreeCAD workbench
 
 Two buttons that get a part ready for 3D printing without leaving FreeCAD. They run [the print chain](../chain/README.md) on
 your own computer, and need no AI.
+
+Print shops call the check before printing the *preflight*. This is that check for a 3D part.
 
 | Button | What it does |
 |---|---|
@@ -22,10 +24,10 @@ You need FreeCAD 26.3 and a checkout of this repository.
 4. Make the link, with your own two paths:
 
    ```bash
-   ln -s /path/to/vt350/platform/freecad-workbench "/path/to/FreeCAD data folder/Mod/PrintChain"
+   ln -s /path/to/vt350/platform/freecad-workbench "/path/to/FreeCAD data folder/Mod/PrintPreflight"
    ```
 
-5. Start FreeCAD, and choose **Print Chain** in the workbench list.
+5. Start FreeCAD, and choose **Print Preflight** in the workbench list.
 
 To remove it, delete the link.
 

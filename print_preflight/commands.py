@@ -5,10 +5,10 @@ from PySide import QtWidgets
 
 from . import where
 
-NAMES = ["PrintChain_Note", "PrintChain_Check"]
+NAMES = ["PrintPreflight_Note", "PrintPreflight_Check"]
 
 
-def tell(text): QtWidgets.QMessageBox.information(Gui.getMainWindow(), "Print Chain", text)
+def tell(text): QtWidgets.QMessageBox.information(Gui.getMainWindow(), "Print Preflight", text)
 
 
 def ready(doc):

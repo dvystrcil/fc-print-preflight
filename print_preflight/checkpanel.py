@@ -19,7 +19,7 @@ def check(doc, profile):
     def note(label, _only):
         p = nf.note_path(doc.FileName, label, only)
         return ch.pn.load(p) if os.path.isfile(p) else None
-    with tempfile.TemporaryDirectory(prefix="printchain-") as d:
+    with tempfile.TemporaryDirectory(prefix="print-preflight-") as d:
         copy = os.path.join(d, os.path.basename(doc.FileName)); doc.saveCopy(copy)
         try: return ch.run(copy, note, ch.rc.load(profile), os.path.join(d, "out"))
         finally: App.setActiveDocument(doc.Name)
@@ -41,7 +41,7 @@ class CheckPanel:
         W.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor); p = where.profile(); self.printer.setText(f"Printer's numbers: {os.path.basename(p)}"); self.printer.setToolTip(p)
         self.marks.clear(); self.list.clear(); self.found = []
         try: self.receipts = check(self.doc, p)
-        except Exception as e: self.receipts = []; self.head.setText(f"The check stopped: {type(e).__name__}: {e}"); App.Console.PrintError(f"Print Chain: {type(e).__name__}: {e}\n"); return
+        except Exception as e: self.receipts = []; self.head.setText(f"The check stopped: {type(e).__name__}: {e}"); App.Console.PrintError(f"Print Preflight: {type(e).__name__}: {e}\n"); return
         finally: W.QApplication.restoreOverrideCursor()
         text = [nf.headline(r) for r in self.receipts]
         if any(f["rule"] == "note" for r in self.receipts for f in r["fails"]): text.append("Use the Print note button first: the note is missing or not complete.")

@@ -5,7 +5,7 @@ import sys
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 ROOT = os.path.realpath(os.path.join(HERE, "../../.."))
-PREFS = "User parameter:BaseApp/Preferences/Mod/PrintChain"
+PREFS = "User parameter:BaseApp/Preferences/Mod/PrintPreflight"
 
 
 def icon(name): return os.path.join(HERE, "icons", name + ".svg")

@@ -9,7 +9,7 @@ import FreeCAD as App, FreeCADGui as Gui
 from PySide import QtCore, QtWidgets as W
 
 SHOTS = os.environ["WB_SHOTS"]; OUT = open(os.path.join(SHOTS, "result.txt"), "w")
-from printchain_wb import where, checkpanel, notepanel
+from print_preflight import where, checkpanel, notepanel
 EX = os.path.join(where.ROOT, "platform/chain/example")
 V = App.Vector
 
@@ -36,7 +36,7 @@ def shot(name): spin(); Gui.getMainWindow().grab().save(os.path.join(SHOTS, name
 class Window(unittest.TestCase):
     def setUp(self):
         self.t = tempfile.TemporaryDirectory(); self.p = os.path.join(self.t.name, "hook.FCStd"); shutil.copy(os.path.join(EX, "wall-hook.FCStd"), self.p)
-        self.doc = App.openDocument(self.p); Gui.activateWorkbench("PrintChainWorkbench"); Gui.activeDocument().activeView().viewIsometric(); Gui.SendMsgToActiveView("ViewFit"); spin()
+        self.doc = App.openDocument(self.p); Gui.activateWorkbench("PrintPreflightWorkbench"); Gui.activeDocument().activeView().viewIsometric(); Gui.SendMsgToActiveView("ViewFit"); spin()
         self.body = self.doc.getObject("Hook"); self.note = os.path.join(self.t.name, "hook.print.json")
 
     def tearDown(self):
@@ -50,7 +50,7 @@ class Window(unittest.TestCase):
     def open(self, name): Gui.runCommand(name); spin(); self.assertTrue(Gui.Control.activeDialog())
 
     def test_both_buttons_are_in_the_toolbar(self):
-        self.assertIn("PrintChain_Check", Gui.listCommands()); bars = [b for b in Gui.getMainWindow().findChildren(W.QToolBar) if b.windowTitle() == "Print Chain"]
+        self.assertIn("PrintPreflight_Check", Gui.listCommands()); bars = [b for b in Gui.getMainWindow().findChildren(W.QToolBar) if b.windowTitle() == "Print Preflight"]
         self.assertEqual(len([a for a in bars[0].actions() if not a.isSeparator()]), 2)
 
     def form(self):
@@ -102,7 +102,7 @@ class Window(unittest.TestCase):
         p = checkpanel.CheckPanel(self.doc); self.assertIn("Print note button", p.head.text()); p.marks.clear()
 
     def test_the_buttons_open_their_panels(self):
-        self.open("PrintChain_Note"); Gui.Control.closeDialog(); spin(); self.open("PrintChain_Check"); Gui.Control.closeDialog()
+        self.open("PrintPreflight_Note"); Gui.Control.closeDialog(); spin(); self.open("PrintPreflight_Check"); Gui.Control.closeDialog()
 
 
 def go():

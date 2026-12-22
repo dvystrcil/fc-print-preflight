@@ -15,7 +15,7 @@ class Overlay:
     def clear(self):
         if self.root is None: return
         try: self.view.getSceneGraph().removeChild(self.root)
-        except Exception: App.Console.PrintLog("Print Chain: the view is gone, and its marks with it\n")
+        except Exception: App.Console.PrintLog("Print Preflight: the view is gone, and its marks with it\n")
         self.root = None
 
 
