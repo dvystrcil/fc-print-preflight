@@ -22,6 +22,13 @@ def chain():
     return partchain
 
 
+def orient():
+    """orient.py: the suggestion for the print direction"""
+    chain()
+    import orient
+    return orient
+
+
 def profile():
     """the print profile's path: chosen in the Check panel, else PRINT_PROFILE, else the checkout's (the VT350's)"""
     import FreeCAD

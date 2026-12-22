@@ -1,4 +1,5 @@
-"""The Print note form, a task panel. What it saves is noteform.build(); the problems it lists are printnote.problems()."""
+"""The Print note form, a task panel. It suggests a print direction (platform/freecad/orient.py) and draws the layers on the
+model; the person decides. What it saves is noteform.build(); what is still missing comes from printnote.problems()."""
 import os
 
 import FreeCADGui as Gui
@@ -6,100 +7,147 @@ import Part
 from PySide import QtWidgets as W
 
 from . import noteform as nf, where
+from .marks import Layers
+
+CLICK = "Click a flat face on the model."
 
 
-def direction(edge_ok, parts):
-    """the direction of the selected face (its way out) or straight edge, in the project's own axes, or None"""
+def selected(edge_ok, parts):
+    """((x, y, z), "Face4") of the selected flat face (its way out) or straight edge, in the project's own axes; (None, why not)"""
+    name = None
     for s in Gui.Selection.getSelectionEx("", 1):
-        for sub in s.SubObjects:
+        for sub, name in zip(s.SubObjects, s.SubElementNames):
             if isinstance(sub, Part.Face) and isinstance(sub.Surface, Part.Plane): v = sub.normalAt(0, 0)
             elif edge_ok and isinstance(sub, Part.Edge) and isinstance(sub.Curve, Part.Line): v = sub.valueAt(sub.LastParameter) - sub.valueAt(sub.FirstParameter); v.normalize()
             else: continue
             for body, _ in parts:                       # a feature picked inside a body is in the body's own axes
                 if body is not s.Object and s.Object in getattr(body, "Group", []): v = body.Placement.Rotation.multVec(v)
-            return tuple(v)
-    return None
+            return tuple(v), name
+    return None, (f"{name} isn't flat. " if name and name.startswith("Face") else f"{name} isn't a face. " if name else "") + CLICK
 
 
-class Table(W.QWidget):
-    """rows of text, with Add and Remove; pick: fill column 1 of the current row from the selection"""
+def line(hint, changed):
+    e = W.QLineEdit(); e.setPlaceholderText(hint); e.setMinimumWidth(60); e.textChanged.connect(lambda t: (e.setToolTip(t), changed())); return e
 
-    def __init__(self, heads, widths, changed, pick=None):
-        super().__init__(); self.changed = changed; box = W.QVBoxLayout(self); box.setContentsMargins(0, 0, 0, 0)
-        self.t = W.QTableWidget(0, len(heads)); self.t.setHorizontalHeaderLabels(heads); self.t.verticalHeader().hide(); self.t.setFixedHeight(110)
-        self.t.horizontalHeader().setStretchLastSection(True); self.t.setWordWrap(True)
-        for i, w in enumerate(widths): self.t.setColumnWidth(i, w)
-        self.t.itemChanged.connect(lambda i: i.setToolTip(i.text()) if i.toolTip() != i.text() else changed()); box.addWidget(self.t); row = W.QHBoxLayout(); box.addLayout(row)
-        for text, fn in [("Add", lambda: self.add()), ("Remove", self.remove)] + ([("Direction from selected face or edge", pick)] if pick else []):
-            b = W.QPushButton(text); b.clicked.connect(lambda _=False, f=fn: f()); row.addWidget(b)
+
+def note_label():
+    l = W.QLabel(); l.setWordWrap(True); l.setMinimumWidth(60); return l
+
+
+class Rows(W.QWidget):
+    """one small block of named fields per row. No table: its headings can't be read in every theme, and it needs a wide panel"""
+
+    def __init__(self, fields, add, changed, pick=None):
+        super().__init__(); self.fields, self.changed, self.pick, self.cards = fields, changed, pick, []
+        self.box = W.QVBoxLayout(self); self.box.setContentsMargins(0, 0, 0, 0); self.b = W.QPushButton(add); self.b.clicked.connect(lambda *_: self.add()); self.box.addWidget(self.b)
 
     def add(self, cells=None):
-        r = self.t.rowCount(); self.t.insertRow(r)
-        for c in range(self.t.columnCount()): self.t.setItem(r, c, W.QTableWidgetItem(cells[c] if cells else ""))
-        self.t.setCurrentCell(r, 0)
+        card = W.QFrame(); card.setFrameShape(W.QFrame.StyledPanel); f = W.QFormLayout(card); f.setContentsMargins(6, 6, 6, 6); f.setRowWrapPolicy(W.QFormLayout.WrapLongRows); edits = []
+        for i, (name, hint) in enumerate(self.fields):
+            e = line(hint, self.changed); e.setText(cells[i] if cells else ""); edits.append(e); f.addRow(name, e)
+            if self.pick and i == 1:
+                b = W.QPushButton("Use the selected face or edge"); b.clicked.connect(lambda *_, e=e: self.pick(e)); f.addRow(b)
+        x = W.QPushButton("Remove"); x.clicked.connect(lambda *_: self.remove(card)); f.addRow(x)
+        self.cards.append((card, edits)); self.box.insertWidget(self.box.count() - 1, card); self.changed(); return edits
 
-    def remove(self):
-        if self.t.currentRow() >= 0: self.t.removeRow(self.t.currentRow()); self.changed()
+    def remove(self, card):
+        self.cards = [c for c in self.cards if c[0] is not card]; self.box.removeWidget(card); card.hide(); card.deleteLater(); self.changed()
 
-    def rows(self):
-        text = lambda r, c: self.t.item(r, c).text() if self.t.item(r, c) else ""
-        return [tuple(text(r, c) for c in range(self.t.columnCount())) for r in range(self.t.rowCount())]
+    def rows(self): return [tuple(e.text() for e in edits) for _, edits in self.cards]
 
     def fill(self, rows):
-        self.t.setRowCount(0)
+        for c, _ in list(self.cards): self.box.removeWidget(c); c.hide(); c.deleteLater()
+        self.cards = []
         for r in rows: self.add(r)
 
 
 class NotePanel:
     def __init__(self, doc):
-        self.doc, self.parts, self.old, self.busy = doc, where.chain().parts(doc), {}, True
-        self.form = W.QWidget(); self.form.setWindowTitle("Print note"); v = W.QVBoxLayout(self.form)
+        self.doc, self.parts, self.old, self.busy, self.auto_why = doc, where.chain().parts(doc), {}, True, ""
+        self.layers = Layers(doc); self.profile = where.chain().rc.load(where.profile()); self.form = W.QWidget(); self.form.setWindowTitle("Print note"); v = W.QVBoxLayout(self.form)
         self.part = W.QComboBox(); self.part.addItems([o.Label for o, _ in self.parts]); self.part.setVisible(len(self.parts) > 1); v.addWidget(self.part)
-        self.state = W.QLabel(); self.state.setWordWrap(True); v.addWidget(self.state)
-        g = W.QGroupBox("Print direction"); f = W.QFormLayout(g); v.addWidget(g)
-        self.up = W.QLineEdit(); self.up.setPlaceholderText("x, y, z"); b = W.QPushButton("Selected face goes on the bed"); b.clicked.connect(lambda *_: self.on_bed())
-        self.why = W.QLineEdit(); self.why.setPlaceholderText("so the hook's shape is drawn in every layer")
-        f.addRow(b); f.addRow("Up while printing", self.up); f.addRow("Why this way up", self.why)
-        g = W.QGroupBox("Loads: what pulls, bends or clamps it (across the layers? say why it holds)"); q = W.QVBoxLayout(g); v.addWidget(g)
-        self.loads = Table(["What", "Stretches along", "Why it holds"], [150, 115], self.changed, self.pick_load); q.addWidget(self.loads)
-        self.loads_none = W.QLineEdit(); self.loads_none.setPlaceholderText("No loads? Say why: a cover, nothing pushes on it"); q.addWidget(self.loads_none)
-        g = W.QGroupBox("Fits: what goes into it or onto it"); q = W.QVBoxLayout(g); v.addWidget(g)
-        self.fits = Table(["What", "Clearance, mm", "Why"], [150, 115], self.changed); q.addWidget(self.fits)
-        self.fits_none = W.QLineEdit(); self.fits_none.setPlaceholderText("No fits? Say why: it only lies on the desk"); q.addWidget(self.fits_none)
-        for e in (self.up, self.why, self.loads_none, self.fits_none): e.textChanged.connect(lambda *_: self.changed())
-        self.shown = 0; self.part.currentIndexChanged.connect(self.switch); self.load()
+        self.state = note_label(); v.addWidget(self.state)
+        g = W.QGroupBox("Which way up"); q = W.QVBoxLayout(g); v.addWidget(g)
+        self.choice = W.QComboBox(); self.choice.setSizeAdjustPolicy(W.QComboBox.AdjustToMinimumContentsLengthWithIcon); self.choice.setMinimumContentsLength(12); self.choice.activated.connect(self.choose); q.addWidget(self.choice)
+        self.facts = note_label(); q.addWidget(self.facts); self.picked = note_label(); q.addWidget(self.picked)
+        self.bed = W.QPushButton("Put this face on the bed"); self.bed.clicked.connect(lambda *_: self.on_bed()); q.addWidget(self.bed)
+        f = W.QFormLayout(); f.setRowWrapPolicy(W.QFormLayout.WrapLongRows); q.addLayout(f); self.up = line("x, y, z", self.changed); self.why = line("so the hook's shape is in every layer", self.changed)
+        f.addRow("Up", self.up); f.addRow("Why", self.why)
+        g = W.QGroupBox("Loads: what pulls or bends it"); q = W.QVBoxLayout(g); v.addWidget(g)
+        self.loads = Rows([("What", "a bag hangs on the arm"), ("Stretches", "x, y, z"), ("It holds because", "only if it crosses the layers")], "Add a load", self.changed, self.pick_load); q.addWidget(self.loads)
+        self.loads_none = line("No loads? Say why", self.changed); q.addWidget(self.loads_none)
+        g = W.QGroupBox("Fits: what goes in or on it"); q = W.QVBoxLayout(g); v.addWidget(g)
+        self.fits = Rows([("What", "M4 screw"), ("Clearance, mm", "0.5"), ("Why", "it slides in")], "Add a fit", self.changed); q.addWidget(self.fits)
+        self.fits_none = line("No fits? Say why", self.changed); q.addWidget(self.fits_none); v.addStretch()
+        self.shown = 0; self.part.currentIndexChanged.connect(self.switch); self.load(); Gui.Selection.addObserver(self); self.look()
 
+    # --- the selection, as it changes (FreeCAD calls these by name)
+    def addSelection(self, *_): self.look()
+    def setSelection(self, *_): self.look()
+    def removeSelection(self, *_): self.look()
+    def clearSelection(self, *_): self.look()
+
+    def look(self):
+        try: d, name = selected(False, self.parts); self.bed.setEnabled(bool(d))
+        except (RuntimeError, ReferenceError): Gui.Selection.removeObserver(self); return      # the form or its project was closed from outside
+        self.bed.setText(f"Put {name} on the bed" if d else "Put this face on the bed"); self.picked.setText(f"Selected: {name}." if d else name)
+
+    # --- one part's note
     def path(self, i=None): return nf.note_path(self.doc.FileName, self.parts[self.shown if i is None else i][0].Label, len(self.parts) == 1)
 
     def load(self):
         import printnote
-        self.busy = True; self.old = printnote.load(self.path()) if os.path.isfile(self.path()) else {}; f = nf.form(self.old)
-        self.up.setText(f["up"]); self.why.setText(f["why_up"]); self.loads.fill(f["loads"]); self.fits.fill(f["fits"])
-        self.loads_none.setText(f["loads_none"]); self.fits_none.setText(f["fits_none"]); self.busy = False; self.changed()
+        self.busy = True; self.old = printnote.load(self.path()) if os.path.isfile(self.path()) else {}; f = nf.form(self.old); self.auto_why = ""
+        self.up.setText(f["up"]); self.why.setText(f["why_up"]); self.loads.fill(f["loads"]); self.fits.fill(f["fits"]); self.loads_none.setText(f["loads_none"]); self.fits_none.setText(f["fits_none"])
+        self.tris = where.orient().triangles(self.parts[self.shown][0].Shape); self.found = where.orient().rank(self.tris, **self.how()); self.drawn = None; self.busy = False
+        if not f["up"] and self.found: self.set_up(self.found[0]["up"])
+        else: self.changed()
 
-    def switch(self, i):
-        nf.save(self.path(), self.note()); self.shown = i; self.load()
+    def how(self): return dict(loads=self.stretches(), overhang_deg=float(self.profile["teardrop"]["overhang_deg"]), bed=self.profile.get("bed_mm"))
+    def stretches(self): return [d for d in (nf._vector(r[1]) for r in self.loads.rows()) if d and any(d)]
+    def switch(self, i): nf.save(self.path(), self.note()); self.shown = i; self.load()
 
     def note(self):
         return nf.build(dict(up=self.up.text(), why_up=self.why.text(), loads=self.loads.rows(), loads_none=self.loads_none.text(),
                              fits=self.fits.rows(), fits_none=self.fits_none.text()), self.old)
 
+    # --- the direction
+    def set_up(self, up): self.up.setText(nf.vector_text(nf._clean(up)))
+    def choose(self, i):
+        if i < len(self.found): self.set_up(self.found[i]["up"])
+
+    def on_bed(self):
+        d, name = selected(False, self.parts)
+        if d: self.set_up(nf.up_from_face(d)); self.picked.setText(f"{name} is on the bed.")
+        else: self.picked.setText(name)
+
+    def pick_load(self, e):
+        d, name = selected(True, self.parts)
+        if d: e.setText(nf.vector_text(nf._clean(d)))
+        else: self.picked.setText(name); self.state.setText("Click a flat face or a straight edge on the model first: a face stretches the way it looks, an edge along itself.")
+
     def changed(self):
         if self.busy: return
         import printnote
-        p = printnote.problems(self.note()); self.state.setText("Still to do:\n" + "\n".join("• " + x for x in p) if p else "The note is complete.")
-
-    def on_bed(self):
-        d = direction(False, self.parts)
-        if d: self.up.setText(nf.vector_text(nf.up_from_face(d)))
-        else: self.state.setText("Click a flat face on the model first, then this button.")
-
-    def pick_load(self):
-        d = direction(True, self.parts); r = self.loads.t.currentRow()
-        if not d or r < 0: self.state.setText("Click a row here, then a flat face or a straight edge on the model, then this button."); return
-        self.loads.t.item(r, 1).setText(nf.vector_text(nf._clean(d)))
+        self.busy = True; o = where.orient(); up = printnote._vec(nf._vector(self.up.text()) or ()); loads = self.stretches()
+        self.found = o.order([dict(m, across=o.crossing(loads, m["up"])) for m in self.found]); same = lambda a, b: sum(x * y for x, y in zip(a, b)) > 0.9999
+        at = next((i for i, m in enumerate(self.found) if up and same(m["up"], up)), None)
+        self.choice.clear(); self.choice.addItems([("Suggested: " if i == 0 else f"Choice {i + 1}: ") + nf.up_words(m["up"]) for i, m in enumerate(self.found)])
+        if at is None: self.choice.addItem("Your own: " + nf.up_words(up) if up else "Not chosen yet"); at = len(self.found)
+        self.choice.setCurrentIndex(at); m = None
+        if up:
+            m = dict(self.found[at], across=o.crossing(loads, up)) if at < len(self.found) else o.measure(self.tris, up, **self.how())
+            if up != self.drawn: self.layers.show(self.tris, up); self.drawn = up
+        else: self.layers.clear(); self.drawn = None
+        self.facts.setText(nf.facts(m, self.found[0] if self.found else None, loads) if m else "")
+        if m and self.why.text() in ("", self.auto_why): self.auto_why = o.why(m, loads); self.why.setText(self.auto_why); self.why.setCursorPosition(0)
+        p = printnote.problems(self.note()); self.state.setText("Still to do:\n" + "\n".join("• " + x for x in p) if p else "The note is complete."); self.busy = False
 
     def accept(self): nf.save(self.path(), self.note()); return self._close()
     def reject(self): return self._close()
-    def _close(self): Gui.Control.closeDialog(); return True
+    def _close(self): self.done(); Gui.Control.closeDialog(); return True
+
+    def done(self):
+        Gui.Selection.removeObserver(self); self.layers.clear()
+
     def getStandardButtons(self): return W.QDialogButtonBox.Ok | W.QDialogButtonBox.Cancel

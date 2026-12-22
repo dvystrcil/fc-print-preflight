@@ -5,7 +5,7 @@ your own computer, and need no AI.
 
 | Button | What it does |
 |---|---|
-| **Print note** | A form for the print direction, the loads and the fits. Click a face, and say it goes on the bed |
+| **Print note** | Suggests which way up to print, and draws the layers on the model. You decide. Then you write down the loads and the fits |
 | **Check** | Checks the part against [the print rules](../freecad/PRINT-RULES.md). Each problem is marked on the model |
 
 ![A wall that is too thin beside a screw hole, marked in red on the model](docs/check.png)
@@ -34,12 +34,19 @@ To remove it, delete the link.
 ![The print note form beside a hook, complete](docs/note.png)
 
 1. Open your project, and save it. The note goes beside the file.
-2. Click **Print note**.
-3. Click the face that goes on the bed, then **Selected face goes on the bed**.
-4. Write down the loads and the fits. The line at the top says what is still missing.
+2. Click **Print note**. The green sheet is the bed, and the orange lines are layers.
+3. Keep the suggested direction, or choose another one in the list. To use a face of your own, click it on the model, then
+   click **Put ... on the bed**.
+4. Add the loads and the fits. The lines at the top say what is still missing.
 5. Click **OK**, then **Check**.
 6. Click a line in the list to see its place. Red must be repaired. Orange is for you to look at.
 7. Repair the sketches, and click **Check again**.
+
+**How it suggests a direction:** no load may pull the layers apart, and then the fewest overhangs win
+([rule 1](../freecad/PRINT-RULES.md)). Until you add the loads, it judges the shape alone: it leaves out the directions
+whose smallest layer is under half of the best one's, because a print splits there first. It can't see which face must
+look good, or which fit matters. Before any loads are given, its first choice matched the way 26 of 33 parts in this
+repository are printed, and one of its first three matched 31.
 
 **Your own printer:** click **Printer...** and choose your copy of [`print-profile.json`](../../cad/data/print-profile.json).
 Until you do, the check uses the VT350's numbers.

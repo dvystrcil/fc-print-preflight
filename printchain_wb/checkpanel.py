@@ -4,10 +4,10 @@ import tempfile
 
 import FreeCAD as App
 import FreeCADGui as Gui
-from pivy import coin
 from PySide import QtCore, QtGui, QtWidgets as W
 
 from . import noteform as nf, where
+from .marks import Findings
 
 RED, ORANGE = (0.85, 0.1, 0.1), (0.95, 0.6, 0.1)
 
@@ -25,34 +25,9 @@ def check(doc, profile):
         finally: App.setActiveDocument(doc.Name)
 
 
-class Marks:
-    """balls on the model at the findings, drawn over it; nothing is added to the project"""
-
-    def __init__(self, doc): self.view = Gui.getDocument(doc.Name).ActiveView; self.root = None
-
-    def show(self, spots, r):
-        self.clear(); self.root = coin.SoAnnotation()
-        for at, colour, big in spots:
-            s = coin.SoSeparator(); m = coin.SoMaterial(); m.diffuseColor.setValue(*colour); m.emissiveColor.setValue(*(c * 0.6 for c in colour))
-            t = coin.SoTranslation(); t.translation.setValue(*at); b = coin.SoSphere(); b.radius = r * (2.0 if big else 1.0)
-            for n in (m, t, b): s.addChild(n)
-            self.root.addChild(s)
-        self.view.getSceneGraph().addChild(self.root)
-
-    def look_at(self, at):
-        cam = self.view.getCameraNode(); d = coin.SbVec3f(0, 0, -1); d = cam.orientation.getValue().multVec(d)
-        cam.position.setValue(coin.SbVec3f(*at) - d * cam.focalDistance.getValue())
-
-    def clear(self):
-        if self.root is None: return
-        try: self.view.getSceneGraph().removeChild(self.root)
-        except Exception: App.Console.PrintLog("Print Chain: the view is gone, and its marks with it\n")
-        self.root = None
-
-
 class CheckPanel:
     def __init__(self, doc):
-        self.doc, self.marks, self.found = doc, Marks(doc), []
+        self.doc, self.marks, self.found = doc, Findings(doc), []
         self.form = W.QWidget(); self.form.setWindowTitle("Print check"); v = W.QVBoxLayout(self.form)
         self.head = W.QLabel(); self.head.setWordWrap(True); v.addWidget(self.head)
         self.list = W.QTreeWidget(); self.list.setHeaderLabels(["Rule", "What"]); self.list.setMinimumHeight(260); self.list.setWordWrap(True); self.list.setRootIsDecorated(False)
