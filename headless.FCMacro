@@ -1,8 +1,10 @@
 # The chain without the window: partchain.sh and printcheck.sh run this inside FreeCAD (freecadcmd has no real __main__,
 # so what to do comes in the environment). The last line printed is the result.
+# A macro, not a .py: FreeCAD imports a .py by its name, and an installed workbench's copy comes first on its path. PRINT_PREFLIGHT
+# is the folder this one belongs to.
 # SPDX-License-Identifier: GPL-3.0-or-later
 import os, sys, traceback
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.environ["PRINT_PREFLIGHT"])
 E = os.environ
 
 

@@ -43,7 +43,7 @@ source "$HERE/find_freecad.sh"; WHY="$(find_freecad 2>&1 >/dev/null)" || fail "$
 QUEUE="${HEAVY_RUN:-}"; [[ -x "$QUEUE" ]] || QUEUE=""
 LOG="$OUT/partchain.log"; rm -f "$LOG" "$OUT/$NAME.receipt.json"      # an old receipt must not stand in for this run's
 PARTCHAIN_PROJECT="$P" PARTCHAIN_PROFILE="$(realpath "$PROFILE")" PARTCHAIN_OUT="$OUT" \
-    $QUEUE "${FREECAD[@]}" "$HERE/headless_fc.py" >"$LOG" 2>&1 || true
+    PRINT_PREFLIGHT="$HERE" $QUEUE "${FREECAD[@]}" "$HERE/headless.FCMacro" >"$LOG" 2>&1 || true
 # FreeCAD exits 0 even when a script fails to load: only the result line counts
 grep -q '^partchain: ' "$LOG" || { tail -20 "$LOG" >&2; fail "FreeCAD stopped before a result (all of it: $LOG)"; }
 sed -n '/^[^ ].*: \(OK\|FAILED\)$/,$p' "$LOG" | grep -E '^  (added|size|FAIL|warn) |: (OK|FAILED)' | grep -v '^partchain: ' || true

@@ -46,7 +46,7 @@ source "$HERE/find_freecad.sh"; WHY="$(find_freecad 2>&1 >/dev/null)" || fail "$
 QUEUE="${HEAVY_RUN:-}"; [[ -x "$QUEUE" ]] || QUEUE=""
 LOG="$(mktemp)"; trap 'rm -f "$LOG"' EXIT
 PRINTCHECK_PART="$PART" PRINTCHECK_NOTE="$(realpath "$NOTE")" PRINTCHECK_PROFILE="$(realpath "$PROFILE")" \
-    $QUEUE "${FREECAD[@]}" "$HERE/headless_fc.py" >"$LOG" 2>&1 || true
+    PRINT_PREFLIGHT="$HERE" $QUEUE "${FREECAD[@]}" "$HERE/headless.FCMacro" >"$LOG" 2>&1 || true
 # FreeCAD exits 0 even when a script fails to load: only the result line counts
 grep -q '^printcheck: ' "$LOG" || { echo "printcheck: FAILED: FreeCAD stopped before a result:" >&2; tail -20 "$LOG" >&2; exit 1; }
 grep -E '^  (FAIL|warn) |^printcheck: ' "$LOG"
