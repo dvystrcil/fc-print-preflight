@@ -96,7 +96,7 @@ class NoteForm(unittest.TestCase):
         self.assertEqual(nf.gap("something new")[2], "something new")
 
     def test_every_rule_has_a_plain_name_and_what_to_do(self):
-        for rule in ("bed", "bore", "wall", "air", "layer", "size", "corner", "source", "rebuild", "solid", "mesh", "treatment"): name, do = nf.RULES[rule]; self.assertNotEqual(name.lower(), "bore"); self.assertTrue(do.endswith("."), rule)
+        for rule in ("bed", "bore", "wall", "air", "layer", "size", "turn", "corner", "source", "rebuild", "solid", "mesh", "treatment"): name, do = nf.RULES[rule]; self.assertNotEqual(name.lower(), "bore"); self.assertTrue(do.endswith("."), rule)
         self.assertEqual(nf.finding(dict(rule="wall", text="wall 0.50 thick"), True), "Wall: wall 0.50 thick\n" + nf.RULES["wall"][1]); self.assertNotIn("\n", nf.finding(dict(rule="wall", text="x"), False))
         self.assertEqual(nf.headline(self.receipt()), "Hook: follows the print rules.")
 

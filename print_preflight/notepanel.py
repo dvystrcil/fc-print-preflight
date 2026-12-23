@@ -4,7 +4,7 @@ import os
 
 import FreeCADGui as Gui
 import Part
-from PySide import QtWidgets as W
+from PySide import QtCore, QtWidgets as W
 
 from . import noteform as nf, where
 from .marks import Layers
@@ -65,7 +65,7 @@ class NotePanel:
     def __init__(self, doc, part=None, back=None):
         """part: the label to begin with. back: what to do when this form closes"""
         self.back = back; self.doc, self.parts, self.old, self.busy, self.auto_why = doc, where.chain().parts(doc), {}, True, ""
-        self.layers = Layers(doc); self.profile = where.chain().rc.load(where.profile()); self.form = W.QWidget(); self.form.setWindowTitle("Print note"); v = W.QVBoxLayout(self.form)
+        self.layers = Layers(doc); self.profile = where.chain().rc.load(where.profile()); self.form = W.QWidget(); self.form.setWindowTitle("Print note"); v = W.QVBoxLayout(self.form); self.layers.form = self.form
         self.part = W.QComboBox(); self.part.addItems([o.Label for o, _ in self.parts]); self.part.setVisible(len(self.parts) > 1); v.addWidget(self.part)
         self.state = note_label(); v.addWidget(self.state)
         g = W.QGroupBox("Which way up"); q = W.QVBoxLayout(g); v.addWidget(g)
@@ -84,6 +84,7 @@ class NotePanel:
         self.fits = Rows([("What", "M4 screw"), ("Clearance, mm", "0.5"), ("Why", "it slides in")], "Add a fit", self.changed); q.addWidget(self.fits)
         self.fits_none = line("No fits? Say why", self.changed); q.addWidget(self.fits_none); v.addStretch()
         self.shown = next((i for i, (o, _) in enumerate(self.parts) if o.Label == part), 0); self.part.setCurrentIndex(self.shown); self.part.currentIndexChanged.connect(self.switch); self.load(); Gui.Selection.addObserver(self); self.look()
+        QtCore.QTimer.singleShot(0, lambda: self.layers.root and self.layers.look(self.tris, self.drawn))      # again when the form is there: it can cover a part of the view
 
     # --- the selection, as it changes (FreeCAD calls these by name)
     def addSelection(self, *_): self.look()
@@ -141,7 +142,7 @@ class NotePanel:
         self.choice.setCurrentIndex(at); m = None
         if up:
             m = dict(self.found[at], across=o.crossing(loads, up)) if at < len(self.found) else o.measure(self.tris, up, **self.how())
-            if up != self.drawn: self.layers.show(self.tris, up); self.drawn = up
+            if up != self.drawn: self.layers.show(self.tris, up, self.profile.get("bed_mm")); self.layers.look(self.tris, up); self.drawn = up
         else: self.layers.clear(); self.drawn = None
         self.facts.setText(nf.facts(m, self.found[0] if self.found else None, loads) if m else "")
         if m and self.why.text() in ("", self.auto_why): self.auto_why = o.why(m, loads); self.why.setText(self.auto_why); self.why.setCursorPosition(0)

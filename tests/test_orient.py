@@ -54,7 +54,8 @@ class Orient(unittest.TestCase):
         self.assertFalse([o for o in orient.rank(lean) if o["up"][2] > 0.99 and o["stands"]])
 
     def test_too_big_for_the_bed_comes_last(self):
-        r = orient.rank(box(300, 40, 4), bed=(220, 220)); self.assertFalse(r[0]["fits"]); self.assertTrue(orient.rank(box(100, 40, 4), bed=(220, 220))[0]["fits"])
+        r = orient.rank(box(320, 40, 4), bed=(220, 220)); self.assertFalse(r[0]["fits"]); self.assertTrue(orient.rank(box(100, 40, 4), bed=(220, 220))[0]["fits"])
+        self.assertTrue(orient.rank(box(280, 5, 4), bed=(220, 220))[0]["fits"])          # from corner to corner
 
     def test_any_direction_can_be_measured(self):
         self.assertAlmostEqual(orient.measure(HOOK, (0, 1, 0))["weakest"], 96, delta=1)

@@ -10,7 +10,7 @@ import FreeCAD as App, FreeCADGui as Gui
 from PySide import QtCore, QtWidgets as W
 
 SHOTS = os.environ["WB_SHOTS"]; OUT = open(os.path.join(SHOTS, "result.txt"), "w")
-from print_preflight import where, checkpanel, notepanel, layerspanel, sizespanel, exportpanel, applypanel, printerpanel, printer as pr
+from print_preflight import where, checkpanel, notepanel, layerspanel, sizespanel, exportpanel, applypanel, printerpanel, marks, printer as pr
 PROFILE = where.profile()
 EX = os.path.join(os.path.dirname(where.HERE), "example")
 V = App.Vector
@@ -115,6 +115,50 @@ class Window(unittest.TestCase):
         p = self.form(); self.assertFalse(p.bed.isEnabled()); click((8, 0, 31)); self.assertIn("Selected: Face", p.picked.text()); self.assertTrue(p.bed.isEnabled())
         p.bed.click(); spin(); self.assertEqual(p.up.text(), "0, 1, 0"); self.assertIn("is on the bed", p.picked.text()); self.assertIn("front on the bed", p.choice.currentText())
         self.assertIn("(suggested:", p.facts.text()); shot("2-front-on-the-bed"); p.choice.setCurrentIndex(0); p.choose(0); self.assertIn(p.up.text(), ("1, 0, 0", "-1, 0, 0"))
+
+    def seen(self, up, p):
+        """(up as it is on the screen, how much of the free part of the view the part takes on its tighter side, how far its middle is from the free part's)"""
+        v = Gui.activeDocument().activeView(); q = v.getCameraNode().orientation.getValue().inverse().getValue(); w, h = v.getSize()
+        P = [v.getPointOnScreen(V(*p)) for t in notepanel.where.orient().triangles(self.body.Shape) for p in t]; span = lambda i: max(p[i] for p in P) - min(p[i] for p in P); f0, f1 = p.layers.free(); g = v.graphicsView(); edge = p.form.mapToGlobal(QtCore.QPoint(0, 0)).x() - g.mapToGlobal(QtCore.QPoint(0, 0)).x()
+        self.assertGreater(min(q[0] for q in P), 0); self.assertLess(max(q[0] for q in P), edge)          # the form covers the view's right side: nothing of the part is under it
+        mid = lambda i: (max(p[i] for p in P) + min(p[i] for p in P)) / 2
+        return App.Rotation(*q).multVec(V(*up).normalize()), max(span(0) / w / (f1 - f0), span(1) / h), max(abs(mid(0) / w - (f0 + f1) / 2), abs(mid(1) / h - 0.5))
+
+    def test_the_view_stands_the_part_on_the_plate(self):
+        """whichever way is up: up on the screen, 30 degrees above the plate, half of the view"""
+        v = Gui.activeDocument().activeView()
+        for kind in ("Orthographic", "Perspective"):
+            v.setCameraType(kind); p = self.form()
+            for up in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1), (1, 2, 3)):
+                p.set_up(up); spin(5); s, part, off = self.seen(up, p); self.assertLess(off, 0.01 if kind == "Orthographic" else 0.08, (kind, up)); self.assertAlmostEqual(s.x, 0, 4, (kind, up)); self.assertAlmostEqual(s.y, 0.866, 3, (kind, up)); self.assertAlmostEqual(s.z, 0.5, 3, (kind, up)); self.assertTrue(0.49 < part < 0.51 if kind == "Orthographic" else 0.35 < part < 0.55, (kind, up, part))      # in perspective near and far sides differ: about half
+            p.reject(); spin(5)
+
+    def test_what_a_panel_leaves_free(self):
+        """over the right side, over the left side, beside the view, hidden, and over nearly all of it"""
+        v = Gui.activeDocument().activeView(); mw = Gui.getMainWindow(); g = v.graphicsView(); x0 = g.mapTo(mw, QtCore.QPoint(0, 0)).x(); n = g.width(); l = marks.Layers(self.doc); l.form = w = W.QWidget(mw); self.addCleanup(w.deleteLater)
+        for x, wide, want in ((0.6 * n, 0.4 * n, (0, 0.6)), (0, 0.3 * n, (0.3, 1)), (-200, 200, (0, 1)), (0.05 * n, 0.95 * n, (0, 1))):
+            w.setGeometry(round(x0 + x), 200, round(wide), 300); w.show(); spin(2); self.assertEqual([round(c, 2) for c in l.free()], [round(c, 2) for c in want], (x, wide))
+        w.setGeometry(round(x0 + 0.6 * n), 200, 300, 300); w.hide(); self.assertEqual(l.free(), (0, 1))
+
+    def test_a_view_the_person_changed_stays(self):
+        v = Gui.activeDocument().activeView(); at = lambda c: (c.orientation.getValue().getValue(), c.position.getValue().getValue(), c.height.getValue()); v.setCameraType("Orthographic")
+        def zoom(c): c.height = c.height.getValue() * 2
+        def move(c): c.position = c.position.getValue() + type(c.position.getValue())(3, 0, 0)
+        def turn(c): v.viewFront()
+        for change in (zoom, move, turn):
+            p = self.form(); change(v.getCameraNode()); spin(80); mine = at(v.getCameraNode()); p.set_up((0, 0, 1)); spin(); self.assertEqual(at(v.getCameraNode()), mine, change.__name__); p.reject(); spin(5); self.assertEqual(at(v.getCameraNode()), mine)
+        p = self.form(); self.assertNotEqual(at(v.getCameraNode()), mine)                 # a new note begins with our view again
+
+    def test_the_plate_is_the_bed_and_lies_as_exported(self):
+        """its corners, moved as the export moves the part, are the bed's, round the middle"""
+        from pivy import coin
+        ch = where.chain(); p = self.form(); x, y = (c / 2 for c in p.profile["bed_mm"]); want = sorted((a, b) for a in (-x, x) for b in (-y, y))
+        for up in ((1, 0, 0), (0, 0, -1), (1, 2, 3)):
+            p.set_up(up); spin(3); find = coin.SoSearchAction(); find.setType(coin.SoCoordinate3.getClassTypeId()); find.apply(p.layers.root); to = ch.as_printed(self.body.Shape, V(*up).normalize())
+            got = sorted((round(c.x, 1) + 0.0, round(c.y, 1) + 0.0) for c in (to.multVec(V(*q.getValue())) for q in find.getPath().getTail().point.getValues()[:4])); self.assertEqual(got, want, up)
+
+    def test_fit_all_leaves_the_plate_out(self):
+        v = Gui.activeDocument().activeView(); v.setCameraType("Orthographic"); p = self.form(); v.fitAll(); spin(80); a = v.getCameraNode().height.getValue(); p.layers.clear(); v.fitAll(); spin(80); self.assertAlmostEqual(v.getCameraNode().height.getValue(), a, delta=0.01 * a)      # with the plate it would be several times as high
 
     def test_a_curved_face_says_so(self):
         p = self.form(); Gui.Selection.clearSelection(); i = next(i for i, f in enumerate(self.body.Shape.Faces, 1) if f.Surface.TypeId == "Part::GeomCylinder"); Gui.Selection.addSelection(self.body.Tip, f"Face{i}"); spin(5)

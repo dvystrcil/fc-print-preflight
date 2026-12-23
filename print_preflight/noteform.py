@@ -74,7 +74,7 @@ FIELDS = ("which way up", "loads", "fits", "top edges", "exceptions")          #
 # each rule's name for a person, and what to do about it
 RULES = dict(bed=("Edge on the bed", "The first layer spreads. The edge needs a small chamfer there, or room for one."), bore=("Hole", "The top of a hole that lies on its side sags. It needs a small point there."),
              wall=("Wall", "Change it to a whole number of printed lines. The Printed sizes button has the widths."), air=("Hangs in air", "Build the part up to it, or print it another way up."),
-             layer=("Height", "It matters only if this height must be exact."), size=("Size", "Print it another way up, or in pieces."), corner=("Inside corner", "A part cracks here first. If a load bends it here, round the corner."),
+             layer=("Height", "It matters only if this height must be exact."), size=("Size", "Print it another way up, or in pieces."), turn=("Size", "Turn it on the bed in your slicer."), corner=("Inside corner", "A part cracks here first. If a load bends it here, round the corner."),
              source=("Drawing", "Repair it in the sketches."), rebuild=("Drawing", "Repair the project first: the shape can't be checked until then."), solid=("Drawing", "Make the part one solid piece."), mesh=("STL", "Look for thin or crossing faces in the drawing."),
              treatment=("Your project", "Apply to project puts fresh ones in."))
 

@@ -92,11 +92,15 @@ def lines_width(n, line_outer, line_inner, layer_height):
     return 2 * line_outer - lap + (n - 2) * (line_inner - lap)
 
 
-def fits_bed(x, y, bed):
-    """does a rectangle x by y fit on the bed, turned if need be? (Carver 1957: the slanted fit in a corner)"""
-    p, q = max(x, y), min(x, y); a, b = max(bed), min(bed)
-    if p <= a: return q <= b
-    s = p * p + q * q; return q <= b and b * s >= 2 * p * q * a + (p * p - q * q) * math.sqrt(s - a * a)
+def bed_turn(x, y, bed):
+    """how far to turn a rectangle x by y so that it fits on the bed, in degrees: 0, 90, the middle of what works in between, or None"""
+    if x <= bed[0] and y <= bed[1]: return 0.0
+    if x <= bed[1] and y <= bed[0]: return 90.0
+    p, q = max(x, y), min(x, y); a, b = max(bed), min(bed); r = math.hypot(p, q)
+    if p <= a or q > b: return None
+    lo = math.atan2(q, p) + math.acos(a / r); hi = math.asin(b / r) - math.atan2(q, p)      # turned less, it is too long for a; more, for b
+    if lo > hi: return None
+    t = math.degrees((lo + hi) / 2); return t if (x >= y) == (bed[0] >= bed[1]) else 90 - t
 
 
 def wall_profile(profile):

@@ -117,9 +117,9 @@ def measure(tris, up, loads=(), overhang_deg=45.0, bed=None):
         elif -f > (flat + 1e-6) * area: overhang += area
     H = _hull([(round(x, 6), round(y, 6)) for x, y in foot]); c = [m / vol for m in mid] if vol else mid; x, y = _dot(c, a), _dot(c, b)
     stands = len(H) > 2 and all((q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]) >= 0 for p, q in zip(H, H[1:] + H[:1])) and tall <= SLENDER * _box(H)[0]
-    s = _box([(round(_dot(p, a), 4), round(_dot(p, b), 4)) for t in tris for p in t]); room = tuple(sorted(bed)) if bed else None
+    s = _box([(round(_dot(p, a), 4), round(_dot(p, b), 4)) for t in tris for p in t]); 
     return dict(up=tuple(u), weakest=weakest, overhang=overhang, contact=contact, height=tall, across=crossing(loads, u), stands=stands,
-                fits=room is None or (s[0] <= room[0] + 0.01 and s[1] <= room[1] + 0.01))
+                fits=not bed or pn.bed_turn(s[0] - 0.01, s[1] - 0.01, bed) is not None)
 
 
 def candidates(tris, most=12):

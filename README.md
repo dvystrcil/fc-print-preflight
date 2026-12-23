@@ -41,7 +41,7 @@ from a package manager, Flatpak or Snap.
 ![The print note form beside a hook, complete](docs/note.png)
 
 1. Open your project, and save it. The note goes beside the file.
-2. Click **Print note**. The green sheet is the bed, and the orange lines are layers.
+2. Click **Print note**. The green sheet is your printer's bed, and the orange lines are layers.
 3. Keep the suggested direction, or choose another one in the list. To use a face of your own, click it on the model, then
    click **Put ... on the bed**.
 4. Choose the chamfer on the top edges: the printer's size, or the same as the bed side.

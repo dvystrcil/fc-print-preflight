@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Tests for printnote.py: plain python3, no FreeCAD (CI: .github/workflows/refresh-chain.yml).
 #   python3 platform/freecad/test_printnote.py
-import os, sys, unittest
+import math, os, random, sys, unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from print_preflight.chain import printnote as pn
@@ -88,9 +88,20 @@ class Walls(unittest.TestCase):
 
 
 class Bed(unittest.TestCase):
-    def test_a_part_fits_straight_turned_or_not(self):
-        for x, y, ok in ((220, 220, True), (100, 250, False), (280, 5, True), (311, 0.1, True), (312, 0.1, False), (221, 220, False), (5, 280, True), (290, 40, False)): self.assertEqual(pn.fits_bed(x, y, [220, 220]), ok, (x, y))
-        self.assertTrue(pn.fits_bed(200, 290, [300, 210])); self.assertFalse(pn.fits_bed(220, 290, [300, 210]))
+    def test_how_far_a_part_must_turn_to_fit(self):
+        sq = [220, 220]
+        for x, y, turn in ((220, 220, 0), (280, 5, 45), (5, 280, 45), (221, 220, None), (100, 250, None), (312, 0.1, None), (290, 40, None)): self.assertEqual(pn.bed_turn(x, y, sq) if turn is None else round(pn.bed_turn(x, y, sq)), turn, (x, y))
+        self.assertEqual([pn.bed_turn(200, 290, b) for b in ([300, 210], [210, 300])], [90, 0]); self.assertIsNone(pn.bed_turn(220, 290, [300, 210]))      # a quarter turn, only on a bed that isn't square
+
+    def test_the_turn_is_right_and_never_missed(self):
+        """against trying every half degree, on square and other beds: turned that far it fits, and None means no angle does"""
+        r = random.Random(1); seen = set()
+        for _ in range(1500):
+            bed = r.choice(([220, 220], [300, 210], [210, 300])); x, y = r.uniform(1, 380), r.uniform(1, 120) if r.random() < 0.7 else r.uniform(1, 380); x, y = r.choice(((x, y), (y, x))); t = pn.bed_turn(x, y, bed)
+            def over(d): c, s = abs(math.cos(math.radians(d))), abs(math.sin(math.radians(d))); return max(x * c + y * s - bed[0], x * s + y * c - bed[1])
+            if t is None: self.assertGreater(min(over(d / 2) for d in range(181)), 0, (x, y, bed))
+            else: self.assertLess(over(t), 1e-6, (x, y, bed, t)); seen.add("straight" if t == 0 else "quarter" if t == 90 else "between")
+        self.assertEqual(seen, {"straight", "quarter", "between"})
 
 
 if __name__ == "__main__": unittest.main(verbosity=1)
