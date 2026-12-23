@@ -12,16 +12,22 @@ from .marks import Findings
 RED, ORANGE = (0.85, 0.1, 0.1), (0.95, 0.6, 0.1)
 
 
-def check(doc, profile):
-    """[receipt], from a copy: the open project isn't touched, and unsaved changes are checked too"""
+def notes(doc):
+    """how the chain finds each part's note: beside the project itself, not beside the copy it works on"""
     ch = where.chain(); only = len(ch.parts(doc)) == 1
 
     def note(label, _only):
         p = nf.note_path(doc.FileName, label, only)
         return ch.pn.load(p) if os.path.isfile(p) else None
+    return note
+
+
+def check(doc, profile):
+    """[receipt], from a copy: the open project isn't touched, and unsaved changes are checked too"""
+    ch = where.chain()
     with tempfile.TemporaryDirectory(prefix="print-preflight-") as d:
         copy = os.path.join(d, os.path.basename(doc.FileName)); doc.saveCopy(copy)
-        try: return ch.run(copy, note, ch.rc.load(profile), os.path.join(d, "out"))
+        try: return ch.run(copy, notes(doc), ch.rc.load(profile), os.path.join(d, "out"))
         finally: App.setActiveDocument(doc.Name)
 
 

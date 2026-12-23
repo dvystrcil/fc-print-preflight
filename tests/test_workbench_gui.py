@@ -9,7 +9,7 @@ import FreeCAD as App, FreeCADGui as Gui
 from PySide import QtCore, QtWidgets as W
 
 SHOTS = os.environ["WB_SHOTS"]; OUT = open(os.path.join(SHOTS, "result.txt"), "w")
-from print_preflight import where, checkpanel, notepanel, layerspanel, sizespanel
+from print_preflight import where, checkpanel, notepanel, layerspanel, sizespanel, exportpanel
 EX = os.path.join(where.ROOT, "platform/chain/example")
 V = App.Vector
 
@@ -51,7 +51,7 @@ class Window(unittest.TestCase):
 
     def test_all_buttons_are_in_the_toolbar(self):
         self.assertIn("PrintPreflight_Check", Gui.listCommands()); bars = [b for b in Gui.getMainWindow().findChildren(W.QToolBar) if b.windowTitle() == "Print Preflight"]
-        self.assertEqual(len([a for a in bars[0].actions() if not a.isSeparator()]), 4)
+        self.assertEqual(len([a for a in bars[0].actions() if not a.isSeparator()]), 5)
 
     def form(self):
         p = notepanel.NotePanel(self.doc); Gui.Control.showDialog(p); spin(40); self.addCleanup(p.done); return p
@@ -140,9 +140,28 @@ class Window(unittest.TestCase):
     def test_adding_the_sizes_is_one_step_to_undo(self):
         self.doc.UndoMode = 1; n = len(self.doc.Objects); sizespanel.put(self.doc, dict(LAYER=0.2)); self.doc.undo(); self.assertEqual(len(self.doc.Objects), n)
 
+    def export(self):
+        p = exportpanel.ExportPanel(self.doc); Gui.Control.showDialog(p); spin(5); return p
+
+    def test_export_writes_the_same_receipt_as_the_example(self):
+        """the files go to WB_SHOTS/export too, to compare byte for byte with what partchain.sh writes"""
+        shutil.copy(os.path.join(EX, "wall-hook.print.json"), self.note); out = os.path.join(self.t.name, "hook-print"); sha = lambda p: hashlib.sha256(open(p, "rb").read()).hexdigest(); before = sha(self.p)
+        p = self.export(); self.assertFalse(os.path.exists(out)); p.go.click(); spin(); self.assertEqual(sorted(os.listdir(out)), ["hook.receipt.json", "hook.step", "hook.stl"], p.state.text()); rc = where.chain().rc; got = rc.load(os.path.join(out, "hook.receipt.json"))
+        self.assertEqual(rc.differences(rc.load(os.path.join(EX, "wall-hook.receipt.json")), got), []); self.assertEqual((got["project_sha256"], got["stl_sha256"], sha(self.p)), (before, sha(os.path.join(out, "hook.stl")), before)); self.assertEqual(App.ActiveDocument, self.doc)
+        self.assertTrue(p.folder.isEnabled()); self.assertLessEqual(p.form.minimumSizeHint().width(), 320); shot("9-export"); shutil.copytree(out, os.path.join(SHOTS, "export")); p.reject()
+
+    def test_unsaved_changes_are_saved_first_so_the_receipt_fits_the_project(self):
+        shutil.copy(os.path.join(EX, "wall-hook.print.json"), self.note); self.doc.getObject("Params").set("WIDE", "18"); self.doc.recompute(); spin(); p = self.export(); self.assertIn("Save", p.go.text()); p.go.click(); spin()
+        got = where.chain().rc.load(os.path.join(self.t.name, "hook-print", "hook.receipt.json")); self.assertEqual(got["project_sha256"], hashlib.sha256(open(self.p, "rb").read()).hexdigest()); self.assertFalse(Gui.getDocument(self.doc.Name).Modified); p.reject()
+
+    def test_a_part_that_breaks_a_rule_gets_no_files_unless_asked(self):
+        out = os.path.join(self.t.name, "hook-print"); shutil.copy(os.path.join(EX, "wall-hook.print.json"), self.note); self.doc.getObject("Params").set("SCREW_2", "47.2"); self.doc.recompute(); self.doc.save()
+        p = self.export(); self.assertFalse(p.anyway.isVisible()); p.go.click(); spin(); self.assertFalse(os.path.exists(out)); self.assertIn("Check", p.state.text()); shot("10-export-refused"); self.assertTrue(p.anyway.isVisible()); p.anyway.click(); spin()
+        self.assertEqual(where.chain().rc.load(os.path.join(out, "hook.receipt.json"))["result"], "FAILED"); self.assertIn("breaks the print rules", p.state.text()); p.reject()
+
     def test_the_buttons_open_their_panels(self):
         
-        for n in ("Note", "Check", "Layers", "Sizes"): self.open("PrintPreflight_" + n); self.assertEqual(App.ActiveDocument, self.doc, n); Gui.Control.closeDialog(); spin()
+        for n in ("Note", "Check", "Layers", "Export", "Sizes"): self.open("PrintPreflight_" + n); self.assertEqual(App.ActiveDocument, self.doc, n); Gui.Control.closeDialog(); spin()
 
 
 def go():

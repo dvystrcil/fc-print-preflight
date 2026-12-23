@@ -1,0 +1,72 @@
+"""The Prepare and export panel: the whole chain on the saved project. The STL, the STEP and the receipt go to <project>-print/ beside
+it, the same as partchain.sh writes. A part that breaks a rule gets no files unless the person asks for them."""
+import os
+import shutil
+import tempfile
+
+import FreeCAD as App
+import FreeCADGui as Gui
+from PySide import QtCore, QtGui, QtWidgets as W
+
+from . import noteform as nf, where
+from .checkpanel import notes
+
+
+def folder(doc): return os.path.splitext(doc.FileName)[0] + "-print"
+
+
+def make(doc, profile, tmp):
+    """([receipt], where the files are), from a byte-for-byte copy of the saved project: the receipt names the project's own checksum"""
+    ch = where.chain(); copy = os.path.join(tmp, os.path.basename(doc.FileName)); shutil.copyfile(doc.FileName, copy); out = os.path.join(tmp, "out")
+    try: return ch.run(copy, notes(doc), ch.rc.load(profile), out), out
+    finally: App.setActiveDocument(doc.Name)
+
+
+def keep(src, dst):
+    """put every file in place, each whole or not at all; the receipts last, so none stands beside an older part"""
+    os.makedirs(dst, exist_ok=True); names = sorted(os.listdir(src), key=lambda n: n.endswith(".receipt.json"))
+    for n in names:
+        old = os.path.join(dst, n)
+        if n.endswith(".receipt.json") and os.path.exists(old): os.remove(old)
+    for n in names: shutil.copyfile(os.path.join(src, n), os.path.join(dst, n + ".part")); os.replace(os.path.join(dst, n + ".part"), os.path.join(dst, n))
+    return names
+
+
+class ExportPanel:
+    def __init__(self, doc):
+        self.doc = doc; self.tmp = None; self.form = W.QWidget(); self.form.setWindowTitle("Prepare and export"); v = W.QVBoxLayout(self.form)
+        def text(): l = W.QLabel(); l.setWordWrap(True); l.setMinimumWidth(60); v.addWidget(l); return l
+        def button(name, f): b = W.QPushButton(name); b.clicked.connect(lambda *_: f()); v.addWidget(b); return b
+        text().setText("Adds the points on lying holes and the print chamfers, checks the part, and writes an STL turned the way it prints, a STEP and a receipt. Your sketches stay as they are.")
+        self.go = button("", self.run); self.state = text(); self.anyway = button("Write the files anyway", self.write); self.anyway.hide()
+        self.folder = button("Open the folder", lambda: QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(folder(doc)))); self.printer = text(); v.addStretch(); self.look()
+
+    def look(self):
+        p = where.profile(); self.printer.setText(f"Printer's numbers: {os.path.basename(p)}. The Check button can choose another."); self.printer.setToolTip(p); self.folder.setEnabled(os.path.isdir(folder(self.doc)))
+        self.go.setText("Save the project, and make the files" if Gui.getDocument(self.doc.Name).Modified else "Make the files")
+
+    def run(self):
+        self.drop(); self.anyway.hide(); self.receipts = []; W.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
+        try:
+            if Gui.getDocument(self.doc.Name).Modified: self.doc.save(); Gui.getDocument(self.doc.Name).Modified = False
+            self.tmp = tempfile.TemporaryDirectory(prefix="print-preflight-"); self.receipts, self.made = make(self.doc, where.profile(), self.tmp.name)
+        except Exception as e: self.state.setText(f"No files were written: {type(e).__name__}: {e}"); App.Console.PrintError(f"Print Preflight: {type(e).__name__}: {e}\n"); self.look(); return
+        finally: W.QApplication.restoreOverrideCursor()
+        if all(r["result"] == "OK" for r in self.receipts): self.write(); return
+        stl = os.path.isdir(self.made) and any(n.endswith(".stl") for n in os.listdir(self.made)); self.anyway.setVisible(stl)
+        old = "\nThe files in the folder are from an earlier run." if os.path.isdir(folder(self.doc)) else ""
+        self.state.setText("\n".join(map(nf.headline, self.receipts)) + "\nNo files were written. Click Check to see each place on the model." + old); self.look()
+
+    def write(self):
+        bad = any(r["result"] != "OK" for r in self.receipts)
+        try: names = keep(self.made, folder(self.doc))
+        except OSError as e: self.state.setText(f"The files can't be written: {e}"); return
+        self.anyway.hide(); self.drop(); size = lambda r: "{:.1f} x {:.1f} x {:.1f} mm as printed".format(*r["measured"]["size"]) if r.get("measured") else ""
+        self.state.setText("\n".join(f"{nf.headline(r)}. {size(r)}" for r in self.receipts) + f"\n\nWritten to {os.path.basename(folder(self.doc))}:\n" + "\n".join(names) +
+                           ("\n\nThis part breaks the print rules, and its receipt says so." if bad else "\n\nSlice the STL as it lies, and look at the preview.")); self.look()
+
+    def drop(self):
+        if self.tmp: self.tmp.cleanup(); self.tmp = None
+
+    def reject(self): self.drop(); Gui.Control.closeDialog(); return True
+    def getStandardButtons(self): return W.QDialogButtonBox.Close

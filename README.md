@@ -1,6 +1,6 @@
 # Print Preflight: a FreeCAD workbench
 
-Four buttons that get a part ready for 3D printing without leaving FreeCAD. They run [the print chain](../chain/README.md) on
+Five buttons that get a part ready for 3D printing without leaving FreeCAD. They run [the print chain](../chain/README.md) on
 your own computer, and need no AI.
 
 Print shops call the check before printing the *preflight*. This is that check for a 3D part.
@@ -11,6 +11,7 @@ Print shops call the check before printing the *preflight*. This is that check f
 | **Print note** | Suggests which way up to print, and draws the layers on the model. You decide. Then you write down the loads and the fits |
 | **Layers** | Cuts the model open at any layer, and draws the printed lines. Lines with nothing under them are red |
 | **Check** | Checks the part against [the print rules](../freecad/PRINT-RULES.md). Each problem is marked on the model |
+| **Prepare and export** | Adds the points on lying holes and the print chamfers, checks the part, and writes the STL, the STEP and a receipt |
 
 ![A wall that is too thin beside a screw hole, marked in red on the model](docs/check.png)
 
@@ -46,6 +47,8 @@ To remove it, delete the link.
 6. Click **Layers**, and move the slider. **Next layer that hangs** goes to a line that would be printed in air.
 7. Click **Check**. Click a line in the list to see its place. Red must be repaired. Orange is for you to look at.
 8. Repair the sketches, and click **Check again**.
+9. Click **Prepare and export**, then **Make the files**. They go to `<project>-print` beside your project.
+10. Slice the STL as it lies, and look at the preview.
 
 ![The hook with its front on the bed, cut open where its tip starts: the red line is printed in air](docs/layers.png)
 
@@ -56,7 +59,7 @@ To remove it, delete the link.
 3. Type `Printed.WALL4` for a wall of four lines, or `Printed.LAYER * 5` for a step of five layers.
 
 The sizes have no unit: write `Printed.WALL4 + 1`, not `+ 1 mm`. If you choose another printer, click **Update the project**, and
-the sketches follow. This is the only button that changes your project, and one undo takes it back.
+the sketches follow. One undo takes the spreadsheet away again.
 
 **How it suggests a direction:** no load may pull the layers apart, and then the fewest overhangs win
 ([rule 1](../freecad/PRINT-RULES.md)). Until you add the loads, it judges the shape alone: it leaves out the directions
@@ -72,6 +75,10 @@ Until you do, the check uses the VT350's numbers.
 - **Layers** works like a slicer with classic walls. It leaves out bridges, seams and infill, so slice the part before you print it.
 - The 5 mm a line may hang in air is a first value. No test print has confirmed it yet.
 - The check works on a copy. Your project isn't changed, and changes you haven't saved are checked too.
-- It doesn't write the STL yet. Use [`partchain.sh`](../chain/README.md) for that; it reads the same note.
+- **Prepare and export** works on the saved project, so the [receipt](../chain/README.md#the-receipt) names the file you have. With unsaved changes, its button saves
+  the project first. It never adds the points and chamfers to your sketches.
+- A part with something to fix gets no files, unless you click **Write the files anyway**. Its receipt then says `FAILED`.
+- On the same computer it writes the same STL and receipt as [`partchain.sh`](../chain/README.md), which reads the same note. The two
+  STEP files hold the same shape, written a little differently.
 - FreeCAD waits while the check runs: a second or two for a small part, longer for a complex one.
 - Tested on Linux with FreeCAD 26.3. Windows and macOS haven't been tried.
