@@ -62,8 +62,9 @@ class Rows(W.QWidget):
 
 
 class NotePanel:
-    def __init__(self, doc):
-        self.doc, self.parts, self.old, self.busy, self.auto_why = doc, where.chain().parts(doc), {}, True, ""
+    def __init__(self, doc, part=None, back=None):
+        """part: the label to begin with. back: what to do when this form closes"""
+        self.back = back; self.doc, self.parts, self.old, self.busy, self.auto_why = doc, where.chain().parts(doc), {}, True, ""
         self.layers = Layers(doc); self.profile = where.chain().rc.load(where.profile()); self.form = W.QWidget(); self.form.setWindowTitle("Print note"); v = W.QVBoxLayout(self.form)
         self.part = W.QComboBox(); self.part.addItems([o.Label for o, _ in self.parts]); self.part.setVisible(len(self.parts) > 1); v.addWidget(self.part)
         self.state = note_label(); v.addWidget(self.state)
@@ -74,12 +75,12 @@ class NotePanel:
         f = W.QFormLayout(); f.setRowWrapPolicy(W.QFormLayout.WrapLongRows); q.addLayout(f); self.up = line("x, y, z", self.changed); self.why = line("so the hook's shape is in every layer", self.changed)
         f.addRow("Up", self.up); f.addRow("Why", self.why)
         g = W.QGroupBox("Loads: what pulls or bends it"); q = W.QVBoxLayout(g); v.addWidget(g)
-        self.loads = Rows([("What", "a bag hangs on the arm"), ("Stretches", "x, y, z"), ("It holds because", "only if it crosses the layers")], "Add a load", self.changed, self.pick_load); q.addWidget(self.loads)
+        self.loads = Rows([("What", "a bag hangs on the arm"), ("Direction", "x, y, z"), ("It holds because", "only if it crosses the layers")], "Add a load", self.changed, self.pick_load); q.addWidget(self.loads)
         self.loads_none = line("No loads? Say why", self.changed); q.addWidget(self.loads_none)
         g = W.QGroupBox("Fits: what goes in or on it"); q = W.QVBoxLayout(g); v.addWidget(g)
         self.fits = Rows([("What", "M4 screw"), ("Clearance, mm", "0.5"), ("Why", "it slides in")], "Add a fit", self.changed); q.addWidget(self.fits)
         self.fits_none = line("No fits? Say why", self.changed); q.addWidget(self.fits_none); v.addStretch()
-        self.shown = 0; self.part.currentIndexChanged.connect(self.switch); self.load(); Gui.Selection.addObserver(self); self.look()
+        self.shown = next((i for i, (o, _) in enumerate(self.parts) if o.Label == part), 0); self.part.setCurrentIndex(self.shown); self.part.currentIndexChanged.connect(self.switch); self.load(); Gui.Selection.addObserver(self); self.look()
 
     # --- the selection, as it changes (FreeCAD calls these by name)
     def addSelection(self, *_): self.look()
@@ -124,7 +125,7 @@ class NotePanel:
     def pick_load(self, e):
         d, name = selected(True, self.parts)
         if d: e.setText(nf.vector_text(nf._clean(d)))
-        else: self.picked.setText(name); self.state.setText("Click a flat face or a straight edge on the model first: a face stretches the way it looks, an edge along itself.")
+        else: self.picked.setText(name); self.state.setText("Click a flat face or a straight edge on the model first. A face means the load pulls straight out of it. An edge means it pulls along the edge.")
 
     def changed(self):
         if self.busy: return
@@ -141,11 +142,14 @@ class NotePanel:
         else: self.layers.clear(); self.drawn = None
         self.facts.setText(nf.facts(m, self.found[0] if self.found else None, loads) if m else "")
         if m and self.why.text() in ("", self.auto_why): self.auto_why = o.why(m, loads); self.why.setText(self.auto_why); self.why.setCursorPosition(0)
-        p = printnote.problems(self.note()); self.state.setText("Still to do:\n" + "\n".join("• " + x for x in p) if p else "The note is complete."); self.busy = False
+        p = printnote.problems(self.note()); self.state.setText("Still to fill in:\n" + "\n".join("• " + nf.gap(x)[2] for x in p) if p else "The note is complete."); self.busy = False
 
     def accept(self): nf.save(self.path(), self.note()); return self._close()
     def reject(self): return self._close()
-    def _close(self): self.done(); Gui.Control.closeDialog(); return True
+    def _close(self):
+        self.done(); Gui.Control.closeDialog()
+        if self.back: self.back()
+        return True
 
     def done(self):
         Gui.Selection.removeObserver(self); self.layers.clear()

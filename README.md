@@ -11,9 +11,9 @@ Print shops call the check before printing the *preflight*. This is that check f
 | **Print note** | Suggests which way up to print, and draws the layers on the model. You decide. Then you write down the loads and the fits |
 | **Layers** | Cuts the model open at any layer, and draws the printed lines. Lines with nothing under them are red |
 | **Check** | Checks the part against [the print rules](../freecad/PRINT-RULES.md). Each problem is marked on the model |
-| **Prepare and export** | Adds the points on lying holes and the print chamfers, checks the part, and writes the STL, the STEP and a receipt |
+| **Prepare and export** | Makes the files for your slicer: the STL, the STEP and a receipt. It adds small points and chamfers that help the part print, and checks the part first |
 
-![A wall that is too thin beside a screw hole, marked in red on the model](docs/check.png)
+![Check in the dark and the light theme: a wall that is too thin beside a screw hole, marked in red on the model](docs/check.png)
 
 ## Install
 
@@ -45,10 +45,13 @@ To remove it, delete the link.
 4. Add the loads and the fits. The lines at the top say what is still missing.
 5. Click **OK**.
 6. Click **Layers**, and move the slider. **Next layer that hangs** goes to a line that would be printed in air.
-7. Click **Check**. Click a line in the list to see its place. Red must be repaired. Orange is for you to look at.
+7. Click **Check**. The first line is about the shape of your part. Click a line in the list to see its place: repair the red ones, and
+   look at the orange ones. If your print note isn't finished, **Check** says what is missing, and **Open the print note** takes you there.
 8. Repair the sketches, and click **Check again**.
 9. Click **Prepare and export**, then **Make the files**. They go to `<project>-print` beside your project.
 10. Slice the STL as it lies, and look at the preview.
+
+![Check with an unfinished print note: the shape has no problems, and the loads and fits are still to fill in](docs/check-note.png)
 
 ![The hook with its front on the bed, cut open where its tip starts: the red line is printed in air](docs/layers.png)
 

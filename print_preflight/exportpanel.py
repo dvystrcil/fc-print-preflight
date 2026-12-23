@@ -9,7 +9,7 @@ import FreeCADGui as Gui
 from PySide import QtCore, QtGui, QtWidgets as W
 
 from . import noteform as nf, where
-from .checkpanel import notes
+from .checkpanel import label, notes, open_note
 
 
 def folder(doc): return os.path.splitext(doc.FileName)[0] + "-print"
@@ -35,10 +35,11 @@ def keep(src, dst):
 class ExportPanel:
     def __init__(self, doc):
         self.doc = doc; self.tmp = None; self.form = W.QWidget(); self.form.setWindowTitle("Prepare and export"); v = W.QVBoxLayout(self.form)
-        def text(): l = W.QLabel(); l.setWordWrap(True); l.setMinimumWidth(60); v.addWidget(l); return l
+        def text(): l = label(); v.addWidget(l); return l
         def button(name, f): b = W.QPushButton(name); b.clicked.connect(lambda *_: f()); v.addWidget(b); return b
-        text().setText("Adds the points on lying holes and the print chamfers, checks the part, and writes an STL turned the way it prints, a STEP and a receipt. Your sketches stay as they are.")
+        text().setText("Makes the files for your slicer. It adds small chamfers and points that help the part print, checks the part, and writes an STL turned the way it prints, a STEP, and a receipt that says what was checked. Your sketches stay as they are.")
         self.go = button("", self.run); self.state = text(); self.anyway = button("Write the files anyway", self.write); self.anyway.hide()
+        self.note = button("Open the print note", lambda: open_note(doc, self.part, ExportPanel)); self.note.hide(); self.part = None
         self.folder = button("Open the folder", lambda: QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(folder(doc)))); self.printer = text(); v.addStretch(); self.look()
 
     def look(self):
@@ -46,7 +47,7 @@ class ExportPanel:
         self.go.setText("Save the project, and make the files" if Gui.getDocument(self.doc.Name).Modified else "Make the files")
 
     def run(self):
-        self.drop(); self.anyway.hide(); self.receipts = []; W.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
+        self.drop(); self.anyway.hide(); self.note.hide(); self.receipts = []; W.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
         try:
             if Gui.getDocument(self.doc.Name).Modified: self.doc.save(); Gui.getDocument(self.doc.Name).Modified = False
             self.tmp = tempfile.TemporaryDirectory(prefix="print-preflight-"); self.receipts, self.made = make(self.doc, where.profile(), self.tmp.name)
@@ -54,16 +55,18 @@ class ExportPanel:
         finally: W.QApplication.restoreOverrideCursor()
         if all(r["result"] == "OK" for r in self.receipts): self.write(); return
         stl = os.path.isdir(self.made) and any(n.endswith(".stl") for n in os.listdir(self.made)); self.anyway.setVisible(stl)
+        vs = [nf.verdict(r) for r in self.receipts]; self.part = next((r["part"] for r, v in zip(self.receipts, vs) if v["missing"] or v["problems"]), None); self.note.setVisible(self.part is not None)
+        look = "\nClick Check to see each place on the model." if any(f["rule"] != "note" for r in self.receipts for f in r["fails"]) else ""
         old = "\nThe files in the folder are from an earlier run." if os.path.isdir(folder(self.doc)) else ""
-        self.state.setText("\n".join(map(nf.headline, self.receipts)) + "\nNo files were written. Click Check to see each place on the model." + old); self.look()
+        self.state.setText("\n".join(map(nf.headline, self.receipts)) + "\n\nNo files were written." + look + old); self.look()
 
     def write(self):
         bad = any(r["result"] != "OK" for r in self.receipts)
         try: names = keep(self.made, folder(self.doc))
         except OSError as e: self.state.setText(f"The files can't be written: {e}"); return
-        self.anyway.hide(); self.drop(); size = lambda r: "{:.1f} x {:.1f} x {:.1f} mm as printed".format(*r["measured"]["size"]) if r.get("measured") else ""
-        self.state.setText("\n".join(f"{nf.headline(r)}. {size(r)}" for r in self.receipts) + f"\n\nWritten to {os.path.basename(folder(self.doc))}:\n" + "\n".join(names) +
-                           ("\n\nThis part breaks the print rules, and its receipt says so." if bad else "\n\nSlice the STL as it lies, and look at the preview.")); self.look()
+        self.anyway.hide(); self.note.hide(); self.drop(); size = lambda r: "{:.1f} x {:.1f} x {:.1f} mm as printed".format(*r["measured"]["size"]) if r.get("measured") else ""
+        self.state.setText("\n".join(f"{nf.headline(r)}\n{size(r)}" for r in self.receipts) + f"\n\nWritten to {os.path.basename(folder(self.doc))}:\n" + "\n".join(names) +
+                           ("\n\nThis part didn't pass the check, and its receipt says FAILED." if bad else "\n\nSlice the STL as it lies, and look at the preview.")); self.look()
 
     def drop(self):
         if self.tmp: self.tmp.cleanup(); self.tmp = None

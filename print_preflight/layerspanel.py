@@ -21,8 +21,8 @@ class LayersPanel:
         self.slider = W.QSlider(QtCore.Qt.Horizontal); self.slider.setPageStep(10); row.addWidget(self.slider, 1); self.box = W.QSpinBox(); row.addWidget(self.box)
         self.words = text(); self.next = W.QPushButton("Next layer that hangs"); self.next.clicked.connect(lambda *_: self.go_next()); v.addWidget(self.next)
         self.above = W.QPushButton("Look from above the bed"); self.above.clicked.connect(lambda *_: self.look_down()); v.addWidget(self.above)
-        text().setText("Orange: a line of wall. Blue: a thin strip where no whole line fits. Red: nothing under it. The inside, in grey, gets the slicer's infill or solid lines.")
-        text().setText("It works like a slicer with classic walls. Bridges and seams aren't shown."); v.addStretch()
+        text().setText("Shows how the printer will lay down your part. Orange: the printed lines of the walls. Blue: a strip too thin for a whole line. Red: a line with nothing under it. Grey: the inside, which your slicer fills.")
+        text().setText("It is a close guess. Your slicer's preview shows the real lines, with its bridges and seams."); v.addStretch()
         self.slider.valueChanged.connect(self.box.setValue); self.box.valueChanged.connect(self.slider.setValue); self.slider.valueChanged.connect(lambda n: self.show(n - 1))
         self.part.currentIndexChanged.connect(self.load); self.load(0)
 
@@ -64,14 +64,14 @@ class LayersPanel:
 
     def show(self, k):
         if self.s is None: return
-        out, bores = self.hangs(k); self.words.setText(nf.layer_words(k, self.s.count, self.s.h, out, self.most) + ("\nRed in a lying bore is normal: the point at its top closes it." if bores else ""))
+        out, bores = self.hangs(k); self.words.setText(nf.layer_words(k, self.s.count, self.s.h, out, self.most) + ("\nRed in a hole that lies on its side is normal: the small point at its top closes it." if bores else ""))
         self.marks.show(self.s, k, self.up)
 
     def go_next(self):
         W.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
         try: k = nf.next_hanging(self.slider.value() - 1, self.s.count, lambda n: max(self.hangs(n)[0], default=0.0), self.most)
         finally: W.QApplication.restoreOverrideCursor()
-        if k is None: self.words.setText(self.words.text().split("\n")[0] + f"\nNo layer has a strand over {self.most:g} mm hanging in air.")
+        if k is None: self.words.setText(self.words.text().split("\n")[0] + f"\nNo layer has a line over {self.most:g} mm that hangs in air.")
         else: self.slider.setValue(k + 1); self.show(k); self.face_it()
 
     def face_it(self):

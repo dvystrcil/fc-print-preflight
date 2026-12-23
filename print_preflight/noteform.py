@@ -65,11 +65,65 @@ def save(path, note):
     os.replace(tmp, path)
 
 
+LOADS = 'Loads: what pulls or bends the part. Example: "a bag hangs on the arm". If nothing does, write why.'
+FITS = 'Fits: what goes in or on the part. Example: "M4 screw, 0.5 mm of room, slides in". If nothing does, write why.'
+FIELDS = ("which way up", "loads", "fits", "exceptions")          # what a note holds, in the form's order
+
+# each rule's name for a person, and what to do about it
+RULES = dict(bed=("Edge on the bed", "The first layer spreads. The edge needs a small chamfer there, or room for one."), bore=("Hole", "The top of a hole that lies on its side sags. It needs a small point there."),
+             wall=("Wall", "Change it to a whole number of printed lines. The Printed sizes button has the widths."), air=("Hangs in air", "Build the part up to it, or print it another way up."),
+             layer=("Height", "It matters only if this height must be exact."), corner=("Inside corner", "A part cracks here first. If a load bends it here, round the corner."),
+             source=("Drawing", "Repair it in the sketches."), rebuild=("Drawing", "Repair the project first: the shape can't be checked until then."), solid=("Drawing", "Make the part one solid piece."), mesh=("STL", "Look for thin or crossing faces in the drawing."))
+
+
+def gap(text):
+    """one line of printnote.problems() for a person: ("missing" or "problem", which field, the words). A line it doesn't know stays as it is"""
+    field, _, rest = text.partition(": "); m = lambda end: rest[:rest.index(end)] if end in rest else None
+    if field == "up": return "missing", FIELDS[0], "Which way up it prints. The form suggests one."
+    if field == "why_up": return "missing", FIELDS[0], 'Why it prints that way up. Example: "no overhangs".'
+    if field == "loads":
+        if m(": pulls across the layers"): return "problem", field, f"{m(': pulls across the layers')}: pulls the layers apart, and a print is weakest there. Print it another way up, or write why it holds."
+        if m(": `stretch`"): return "missing", field, f"{m(': `stretch`')}: which way does it pull? Click a face or an edge on the model, then Use the selected face or edge."
+        return "missing", field, "A load has no name. Write what pulls or bends the part." if "no `what`" in rest else LOADS
+    if field == "fits":
+        if m(": `clearance`"): return "missing", field, f"{m(': `clearance`')}: how much room does it have, in mm? A press fit is below 0."
+        if m(": `why`"): return "missing", field, f"{m(': `why`')}: why that much room? Example: \"it slides in\"."
+        return "missing", field, "A fit has no name. Write what goes in or on the part." if "no `what`" in rest else FITS
+    if field == "exceptions": return "missing", field, "An exception in the note's file isn't complete. It needs a rule, a place and a reason."
+    return "problem", "", text
+
+
+def verdict(r):
+    """a receipt, with the part and its note kept apart: {shape, missing: [field], problems: [words], gaps: [words]}"""
+    none = [f for f in r["fails"] if f["rule"] == "note" and f["text"].startswith("no print note")]; gaps = [gap(f["text"]) for f in r["fails"] if f["rule"] == "note" and f not in none]
+    fails = [f for f in r["fails"] if f["rule"] != "note"]; n, w = len(fails), len(r["warns"]); up = not none and not any(f["text"].startswith("up:") for f in r["fails"] if f["rule"] == "note")
+    if fails and ("measured" not in r or any(f["rule"] == "solid" for f in fails)): shape = "not checked. The drawing must be repaired first."
+    elif not up: shape = "not checked yet. First say which way up it prints."
+    elif "measured" not in r: shape = "not checked."
+    elif n: shape = f"{n} to fix" + (f", {w} to look at." if w else ".")
+    else: shape = f"nothing to fix, {w} to look at." if w else "no problems found."
+    missing = list(FIELDS[:3]) if none else [f for f in FIELDS if any(k == "missing" and g == f for k, g, _ in gaps)]
+    words = ["Which way up it prints. The form suggests one.", LOADS, FITS] if none else [t for k, _, t in gaps if k == "missing"]
+    return dict(shape="The shape: " + shape, missing=missing, gaps=words, problems=[t for k, _, t in gaps if k == "problem"])
+
+
+# the checks' own words (printcheck.py, layers.py) -> a person's. One that matches nothing stays as it is
+PLAIN = ((r"wall (\S+) thick, the profile's least is (\S+)", r"\1 mm thick. The least that prints well is \2 mm."), (r"floor (\S+) thick, the profile's least is (\S+)", r"\1 mm thick. The least that prints well is \2 mm."),
+         (r"about (\S+) thick: (\d+) lines and (\S+) of filler\. Whole lines are (.+)", r"about \1 mm thick, so \2 printed lines leave a strip of \3 mm between them. Widths that fit: \4 mm."),
+         (r"\S+ bore r (\S+): its top bridges and has no point", r"radius \1 mm. Its top hangs in air, and it has no point."))
+
+
+def finding(f, first):
+    """one finding for the list; the first of each rule also says what to do"""
+    name, do = RULES.get(f["rule"], (f["rule"], "")); name = "Floor or roof" if f["text"].startswith("floor ") else name
+    text = next((re.sub(a, b, f["text"]) for a, b in PLAIN if re.fullmatch(a, f["text"])), f["text"]); return f"{name}: {text}" + (f"\n{do}" if first and do else "")
+
+
 def headline(r):
-    """one part's result in one line"""
-    n, w = len(r["fails"]), len(r["warns"]); look = f"{w} to look at" if w else ""
-    if n: return f"{r['part']}: {n} to fix" + (f", {look}" if look else "")
-    return f"{r['part']}: follows the print rules" + (f", {look}" if look else "")
+    """one part's result, the shape and the note each on its own line"""
+    v = verdict(r)
+    if r["result"] == "OK": w = len(r["warns"]); return f"{r['part']}: follows the print rules" + (f", {w} to look at." if w else ".")
+    return "\n".join([f"{r['part']}. {v['shape']}", *v["problems"], *(["Still to fill in: " + ", ".join(v["missing"]) + "."] if v["missing"] else [])])
 
 
 def up_words(up):
@@ -91,10 +145,10 @@ def facts(m, best, loads):
 
 
 def layer_words(k, count, h, hangs, most=5.0):
-    """one layer in words; hangs: the lengths of its strands with nothing under them"""
+    """one layer in words; hangs: the lengths of its lines with nothing under them"""
     out = f"Layer {k + 1} of {count}, from {k * h:.4g} to {(k + 1) * h:.4g} mm above the bed."
     if not hangs: return out
-    long = max(hangs); n = len(hangs); return out + f"\n{n} strand{'s hang' if n > 1 else ' hangs'} in air, the longest {long:.1f} mm: " + ("build the part up to it." if long > most else "short enough to print.")
+    long = max(hangs); n = len(hangs); return out + f"\n{n} line{'s hang' if n > 1 else ' hangs'} in air, the longest {long:.1f} mm: " + ("build the part up to it." if long > most else "short enough to print.")
 
 
 def next_hanging(k, count, longest, most):

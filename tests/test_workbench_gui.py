@@ -58,7 +58,7 @@ class Window(unittest.TestCase):
 
     def test_it_suggests_the_side_and_says_what_is_missing(self):
         p = self.form(); self.assertIn(p.up.text(), ("1, 0, 0", "-1, 0, 0")); self.assertTrue(p.choice.currentText().startswith("Suggested: "), p.choice.currentText())
-        self.assertIn("smallest layer", p.why.text()); self.assertIn("loads", p.state.text()); self.assertFalse(os.path.exists(self.note)); shot("1-suggested")
+        self.assertIn("smallest layer", p.why.text()); self.assertIn("a bag hangs on the arm", p.state.text()); self.assertFalse(os.path.exists(self.note)); shot("1-suggested")
 
     def test_a_real_click_overrides_the_suggestion_and_shows_what_it_costs(self):
         p = self.form(); self.assertFalse(p.bed.isEnabled()); click((8, 0, 31)); self.assertIn("Selected: Face", p.picked.text()); self.assertTrue(p.bed.isEnabled())
@@ -71,7 +71,7 @@ class Window(unittest.TestCase):
 
     def test_loads_change_the_suggestion_but_not_a_choice(self):
         p = self.form(); chosen = p.up.text(); p.loads.add(("a push from the side", "1, 0, 0", "")); spin(5)
-        self.assertEqual(p.up.text(), chosen); self.assertIn("pulls the layers apart", p.facts.text()); self.assertNotIn(p.found[0]["up"][0], (1.0, -1.0)); self.assertIn("across the layers", p.state.text())
+        self.assertEqual(p.up.text(), chosen); self.assertIn("pulls the layers apart", p.facts.text()); self.assertNotIn(p.found[0]["up"][0], (1.0, -1.0)); self.assertIn("pulls the layers apart", p.state.text())
 
     def test_the_note_is_saved_and_read_back(self):
         p = self.form(); p.why.setText("on its side: the hook's shape is in every layer"); e = p.loads.add(("a bag hangs on the arm", "", "")); spin(5)
@@ -96,10 +96,42 @@ class Window(unittest.TestCase):
         g = Gui.activeDocument().activeView().getSceneGraph(); before = g.getNumChildren()
         p = checkpanel.CheckPanel(self.doc); Gui.Control.showDialog(p); walls = [f for f in p.receipts[0]["fails"] if f["rule"] == "wall"]; self.assertTrue(walls, p.head.text())
         self.assertAlmostEqual(walls[0]["at"][2], 49.7, delta=1.0); self.assertEqual(g.getNumChildren(), before + 1)
-        p.list.setCurrentItem(p.list.topLevelItem(0)); Gui.SendMsgToActiveView("ViewFit"); shot("5-check-found"); p.reject(); self.assertEqual(g.getNumChildren(), before)
+        self.assertIn("to fix", p.head.text()); self.assertFalse(p.note.isVisible()); p.list.setCurrentRow(0); Gui.SendMsgToActiveView("ViewFit"); shot("5-check-found"); self.all_can_be_read(p); p.reject(); self.assertEqual(g.getNumChildren(), before)
+
+    def all_can_be_read(self, p):
+        """no text cut off, and no table heading: those can't be read in every theme"""
+        self.assertEqual([h for h in p.form.findChildren(W.QHeaderView)], [])
+        for i in range(p.list.count()):
+            item = p.list.item(i); r = p.list.visualItemRect(item); need = p.list.fontMetrics().boundingRect(QtCore.QRect(0, 0, r.width() - p.list.iconSize().width() - 24, 9999), QtCore.Qt.TextWordWrap, item.text()); self.assertGreaterEqual(r.height() + 2, need.height(), item.text())
+        for l in p.form.findChildren(W.QLabel):
+            if l.isVisible() and l.text(): self.assertTrue(l.wordWrap()); self.assertGreaterEqual(l.height() + 2, l.heightForWidth(l.width()), l.text())
+
+    def contrast(self, p, row):
+        """the WCAG contrast between a list line's background (its commonest colour) and its text; 4.5 is the least that reads well"""
+        from collections import Counter
+        r = p.list.visualItemRect(p.list.item(row)).adjusted(26, 4, -4, -4); i = p.list.viewport().grab(r).toImage(); px = Counter(i.pixelColor(x, y).getRgb()[:3] for x in range(i.width()) for y in range(i.height()))
+        lum = lambda c: sum(w * (v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4) for w, v in zip((0.2126, 0.7152, 0.0722), (x / 255 for x in c))); back = lum(px.most_common(1)[0][0])
+        return max((max(lum(c), back) + 0.05) / (min(lum(c), back) + 0.05) for c in px)
+
+    def test_the_chosen_line_can_be_read(self):
+        shutil.copy(os.path.join(EX, "wall-hook.print.json"), self.note); self.doc.getObject("Params").set("SCREW_2", "47.2"); self.doc.recompute(); p = checkpanel.CheckPanel(self.doc); Gui.Control.showDialog(p); p.list.setCurrentRow(0); spin()
+        got = [self.contrast(p, 0), self.contrast(p, 1)]; print("contrast, chosen and not:", got, file=OUT); self.assertGreater(min(got), 4.5); p.reject()
+
+    def test_an_unfinished_note_does_not_read_as_a_fault_in_the_part(self):
+        """the owner's own part, 2026-12-22: a direction, no loads, no fits. It said "2 to fix" """
+        with open(self.note, "w") as f: f.write('{"up": [1, 0, 0], "why_up": "no overhangs", "loads": "", "fits": "", "exceptions": []}')
+        p = checkpanel.CheckPanel(self.doc); Gui.Control.showDialog(p); spin(); self.assertEqual(p.head.text(), "The shape: no problems found."); self.assertFalse(p.list.isVisible()); self.assertIn("isn't a fault in the part", p.gaps.text()); self.assertIn("a bag hangs on the arm", p.gaps.text())
+        self.all_can_be_read(p); shot("11-check-note-unfinished"); p.fill.click(); spin(); form = [w for w in Gui.getMainWindow().findChildren(W.QWidget) if w.windowTitle() == "Print note" and w.isVisible()]; self.assertTrue(form)
+        none = {e.placeholderText(): e for e in form[0].findChildren(W.QLineEdit)}; none["No loads? Say why"].setText("nothing pulls on it"); none["No fits? Say why"].setText("nothing goes in it"); spin(5)
+        next(b for b in Gui.getMainWindow().findChildren(W.QPushButton) if b.isVisible() and b.text().replace("&", "") == "OK").click(); spin(60)
+        heads = [l.text() for l in Gui.getMainWindow().findChildren(W.QLabel) if l.isVisible()]; self.assertIn("The shape: no problems found.", heads); self.assertFalse([b for b in Gui.getMainWindow().findChildren(W.QPushButton) if b.isVisible() and b.text() == "Open the print note"]); shot("12-back-in-check")
+
+    def test_export_with_an_unfinished_note_offers_the_note_form(self):
+        with open(self.note, "w") as f: f.write('{"up": [1, 0, 0], "why_up": "no overhangs", "loads": "", "fits": ""}')
+        p = self.export(); p.go.click(); spin(); self.assertIn("The shape: no problems found.", p.state.text()); self.assertNotIn("to fix", p.state.text()); self.assertNotIn("Click Check", p.state.text()); self.assertTrue(p.note.isVisible()); shot("13-export-note-unfinished"); p.reject()
 
     def test_no_note_yet_says_which_button_to_use(self):
-        p = checkpanel.CheckPanel(self.doc); self.assertIn("Print note button", p.head.text()); p.marks.clear()
+        p = checkpanel.CheckPanel(self.doc); Gui.Control.showDialog(p); spin(5); self.assertIn("not checked yet", p.head.text()); self.assertTrue(p.fill.isVisible()); self.assertFalse(p.list.isVisible()); p.reject()
 
     def layers(self):
         p = layerspanel.LayersPanel(self.doc); Gui.Control.showDialog(p); self.addCleanup(p.marks.clear); spin(); return p
@@ -157,7 +189,7 @@ class Window(unittest.TestCase):
     def test_a_part_that_breaks_a_rule_gets_no_files_unless_asked(self):
         out = os.path.join(self.t.name, "hook-print"); shutil.copy(os.path.join(EX, "wall-hook.print.json"), self.note); self.doc.getObject("Params").set("SCREW_2", "47.2"); self.doc.recompute(); self.doc.save()
         p = self.export(); self.assertFalse(p.anyway.isVisible()); p.go.click(); spin(); self.assertFalse(os.path.exists(out)); self.assertIn("Check", p.state.text()); shot("10-export-refused"); self.assertTrue(p.anyway.isVisible()); p.anyway.click(); spin()
-        self.assertEqual(where.chain().rc.load(os.path.join(out, "hook.receipt.json"))["result"], "FAILED"); self.assertIn("breaks the print rules", p.state.text()); p.reject()
+        self.assertEqual(where.chain().rc.load(os.path.join(out, "hook.receipt.json"))["result"], "FAILED"); self.assertIn("didn't pass", p.state.text()); p.reject()
 
     def test_the_buttons_open_their_panels(self):
         
