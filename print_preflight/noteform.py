@@ -40,7 +40,7 @@ def form(note):
     rows = lambda key, f: [f(r) for r in note[key]] if isinstance(note.get(key), list) else []
     none = lambda key: note[key] if isinstance(note.get(key), str) else ""
     num = lambda x: f"{x:g}" if isinstance(x, (int, float)) else ""
-    return dict(up=vector_text(note.get("up")), why_up=note.get("why_up", ""),
+    return dict(top="bed" if note.get("top_chamfer") == "bed" else "printer", up=vector_text(note.get("up")), why_up=note.get("why_up", ""),
                 loads=rows("loads", lambda r: (r.get("what", ""), vector_text(r.get("stretch")), r.get("accepted", ""))), loads_none=none("loads"),
                 fits=rows("fits", lambda r: (r.get("what", ""), num(r.get("clearance")), r.get("why", ""))), fits_none=none("fits"))
 
@@ -54,6 +54,8 @@ def build(f, old):
         if accepted.strip(): r["accepted"] = accepted.strip()
         loads.append(r)
     fits = [dict(what=w.strip(), clearance=_number(c), why=y.strip()) for w, c, y in f["fits"] if w.strip() or c.strip() or y.strip()]
+    old = {k: v for k, v in old.items() if k != "top_chamfer" or v == "printer"}           # the printer's size is the default: it needs no line
+    if f.get("top") == "bed": old["top_chamfer"] = "bed"
     return dict(old, up=_vector(f["up"]), why_up=f["why_up"].strip(), loads=loads or f["loads_none"].strip(), fits=fits or f["fits_none"].strip(),
                 exceptions=old.get("exceptions", []))
 
@@ -67,7 +69,7 @@ def save(path, note):
 
 LOADS = 'Loads: what pulls or bends the part. Example: "a bag hangs on the arm". If nothing does, write why.'
 FITS = 'Fits: what goes in or on the part. Example: "M4 screw, 0.5 mm of room, slides in". If nothing does, write why.'
-FIELDS = ("which way up", "loads", "fits", "exceptions")          # what a note holds, in the form's order
+FIELDS = ("which way up", "loads", "fits", "top edges", "exceptions")          # what a note holds, in the form's order
 
 # each rule's name for a person, and what to do about it
 RULES = dict(bed=("Edge on the bed", "The first layer spreads. The edge needs a small chamfer there, or room for one."), bore=("Hole", "The top of a hole that lies on its side sags. It needs a small point there."),
@@ -89,6 +91,7 @@ def gap(text):
         if m(": `clearance`"): return "missing", field, f"{m(': `clearance`')}: how much room does it have, in mm? A press fit is below 0."
         if m(": `why`"): return "missing", field, f"{m(': `why`')}: why that much room? Example: \"it slides in\"."
         return "missing", field, "A fit has no name. Write what goes in or on the part." if "no `what`" in rest else FITS
+    if field == "top_chamfer": return "missing", FIELDS[3], "Top edges: choose a size in the form."
     if field == "exceptions": return "missing", field, "An exception in the note's file isn't complete. It needs a rule, a place and a reason."
     return "problem", "", text
 
@@ -117,6 +120,19 @@ def finding(f, first):
     """one finding for the list; the first of each rule also says what to do"""
     name, do = RULES.get(f["rule"], (f["rule"], "")); name = "Floor or roof" if f["text"].startswith("floor ") else name
     text = next((re.sub(a, b, f["text"]) for a, b in PLAIN if re.fullmatch(a, f["text"])), f["text"]); return f"{name}: {text}" + (f"\n{do}" if first and do else "")
+
+
+def top_choices(profile):
+    """[(what the note holds, the words)] for the chamfer on the edges that face up"""
+    c = profile["chamfer"]; return [("printer", f"The printer's size: {float(c['top']):g} mm"), ("bed", f"The same as the bed side: {float(c['first_layer']):g} mm")]
+
+
+def top_words(r):
+    """what a receipt says about the edges that face up; "" when the part wasn't prepared"""
+    if r.get("prepared") is None or r.get("note") is None: return ""
+    bed = r["note"].get("top_chamfer") == "bed"; c = r["profile"]["chamfer"]; n = r["prepared"].get("top_chamfer", {}).get("smaller")
+    room = " Less where an edge has no room." if n is None else f" {n} edge{'s have' if n > 1 else ' has'} no room for it and got less." if n else ""
+    return f"Top edges: {float(c['first_layer' if bed else 'top']):g} mm chamfer, " + ("the same as the bed side." if bed else "the printer's size.") + room
 
 
 def headline(r):

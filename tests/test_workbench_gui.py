@@ -78,6 +78,12 @@ class Window(unittest.TestCase):
         self.face((0, 1, 0)); p.pick_load(e[1]); self.assertEqual(p.loads.rows()[0][1], "0, 1, 0"); p.fits.add(("M4 screw", "0.5", "slides in")); self.assertEqual(p.state.text(), "The note is complete."); shot("3-complete")
         p.accept(); spin(); self.assertEqual(where.chain().pn.problems(where.chain().pn.load(self.note)), []); q = self.form(); self.assertEqual((q.why.text(), q.loads.rows()[0][1]), ("on its side: the hook's shape is in every layer", "0, 1, 0"))
 
+    def test_the_top_edges_can_be_made_like_the_bed_side(self):
+        shutil.copy(os.path.join(EX, "wall-hook.print.json"), self.note); p = self.form(); self.assertEqual([p.top.itemText(i) for i in range(p.top.count())], ["The printer's size: 1 mm", "The same as the bed side: 0.5 mm"]); self.assertEqual(p.top.currentIndex(), 0)
+        p.top.setCurrentIndex(1); spin(5); shot("14-top-edges"); self.assertLessEqual(p.form.minimumSizeHint().width(), 320); p.accept(); spin(); self.assertEqual(where.chain().pn.load(self.note)["top_chamfer"], "bed")
+        q = self.form(); self.assertEqual(q.top.currentIndex(), 1); q.reject(); x = self.export(); x.go.click(); spin(); self.assertIn("Top edges: 0.5 mm chamfer, the same as the bed side.", x.state.text()); shot("15-export-top-edges")
+        r = where.chain().rc.load(os.path.join(self.t.name, "hook-print", "hook.receipt.json")); self.assertEqual((r["result"], r["prepared"]["top_chamfer"]), ("OK", dict(choice="bed", size=0.5, smaller=0))); x.reject()
+
     def test_it_fits_a_narrow_panel(self):
         p = self.form(); p.loads.add(("a", "0, 1, 0", "")); p.fits.add(("b", "0.5", "c")); spin(); self.assertLessEqual(p.form.minimumSizeHint().width(), 320)
         p.reject(); c = checkpanel.CheckPanel(self.doc); Gui.Control.showDialog(c); spin(); self.assertLessEqual(c.form.minimumSizeHint().width(), 320); c.reject()

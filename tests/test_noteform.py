@@ -86,11 +86,11 @@ class NoteForm(unittest.TestCase):
     def test_every_gap_in_a_note_is_said_in_plain_words(self):
         """each message printnote can give, through nf.gap: none of the file's own words may reach the form"""
         bad = [dict(up=None), dict(why_up=""), dict(loads=""), dict(fits=""), dict(loads=[dict(stretch=[0, 1, 0])]), dict(loads=[dict(what="a bag")]), dict(loads=[dict(what="a bag", stretch=[1, 0, 0])]),
-               dict(fits=[dict(clearance=0.5, why="x")]), dict(fits=[dict(what="M4", why="x")]), dict(fits=[dict(what="M4", clearance=0.5)]), dict(exceptions=[dict(rule="nose")])]
+               dict(fits=[dict(clearance=0.5, why="x")]), dict(fits=[dict(what="M4", why="x")]), dict(fits=[dict(what="M4", clearance=0.5)]), dict(exceptions=[dict(rule="nose")]), dict(top_chamfer="big")]
         for b in bad:
             got = self.noted(**b); self.assertTrue(got, b)
             for _, t in got:
-                kind, field, words = nf.gap(t); self.assertNotEqual(words, t); self.assertNotRegex(words, r"`|why_up|loads:|fits:|list them|a sentence|stretch\b|deg\b", t); self.assertIn(kind, ("missing", "problem"))
+                kind, field, words = nf.gap(t); self.assertNotEqual(words, t); self.assertNotRegex(words, r"`|why_up|top_chamfer|loads:|fits:|list them|a sentence|stretch\b|deg\b", t); self.assertIn(kind, ("missing", "problem"))
         for key, example in (("loads", "a bag hangs on the arm"), ("fits", "M4 screw")): w = nf.gap(self.noted(**{key: ""})[0][1])[2]; self.assertIn(example, w); self.assertIn("write why", w)
         self.assertEqual(nf.gap("something new")[2], "something new")
 
@@ -110,6 +110,18 @@ class NoteForm(unittest.TestCase):
         """the texts above, against the code that writes them: a new wording there must not quietly bring the jargon back"""
         code = "".join(open(os.path.join(HERE, "../../freecad", f)).read() for f in ("printcheck.py", "layers.py"))
         for part in ("thick, the profile's least is", "of filler. Whole lines are", ": its top bridges and has no point"): self.assertIn(part, code)
+
+    def test_the_top_edges_are_a_choice_and_an_old_note_stays_as_it_is(self):
+        old = pn.load(EXAMPLE); f = nf.form(old); self.assertEqual(f["top"], "printer"); self.assertNotIn("top_chamfer", nf.build(f, old))
+        chosen = nf.build(dict(f, top="bed"), old); self.assertEqual(chosen["top_chamfer"], "bed"); self.assertEqual(nf.form(chosen)["top"], "bed"); self.assertEqual(pn.problems(chosen), [])
+        self.assertEqual(nf.build(dict(nf.form(chosen), top="printer"), chosen), nf.build(f, old))                                      # back to the default: the same note again
+        self.assertEqual(nf.build(f, dict(old, top_chamfer="printer"))["top_chamfer"], "printer")
+
+    def test_the_top_edges_are_said_with_their_size(self):
+        c = dict(first_layer=0.5, top=1.0, top_step=0.2); self.assertEqual(nf.top_choices(dict(chamfer=c)), [("printer", "The printer's size: 1 mm"), ("bed", "The same as the bed side: 0.5 mm")])
+        r = dict(note={}, profile=dict(chamfer=c), prepared={}); self.assertEqual(nf.top_words(r), "Top edges: 1 mm chamfer, the printer's size. Less where an edge has no room.")
+        r = dict(note=dict(top_chamfer="bed"), profile=dict(chamfer=c), prepared=dict(top_chamfer=dict(choice="bed", size=0.5, smaller=0))); self.assertEqual(nf.top_words(r), "Top edges: 0.5 mm chamfer, the same as the bed side.")
+        r["prepared"]["top_chamfer"]["smaller"] = 2; self.assertIn("2 edges have no room for it and got less", nf.top_words(r)); self.assertEqual(nf.top_words(dict(note=None, profile=dict(chamfer=c))), "")
 
     def test_a_direction_is_named_by_the_view_cube(self):
         self.assertEqual(nf.up_words((1, 0, 0)), "left side on the bed"); self.assertEqual(nf.up_words((0, 1, 0)), "front on the bed"); self.assertIn("0.71", nf.up_words((0.70711, 0.70711, 0)))

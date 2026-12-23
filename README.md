@@ -42,14 +42,15 @@ To remove it, delete the link.
 2. Click **Print note**. The green sheet is the bed, and the orange lines are layers.
 3. Keep the suggested direction, or choose another one in the list. To use a face of your own, click it on the model, then
    click **Put ... on the bed**.
-4. Add the loads and the fits. The lines at the top say what is still missing.
-5. Click **OK**.
-6. Click **Layers**, and move the slider. **Next layer that hangs** goes to a line that would be printed in air.
-7. Click **Check**. The first line is about the shape of your part. Click a line in the list to see its place: repair the red ones, and
+4. Choose the chamfer on the top edges: the printer's size, or the same as the bed side.
+5. Add the loads and the fits. The lines at the top say what is still missing.
+6. Click **OK**.
+7. Click **Layers**, and move the slider. **Next layer that hangs** goes to a line that would be printed in air.
+8. Click **Check**. The first line is about the shape of your part. Click a line in the list to see its place: repair the red ones, and
    look at the orange ones. If your print note isn't finished, **Check** says what is missing, and **Open the print note** takes you there.
-8. Repair the sketches, and click **Check again**.
-9. Click **Prepare and export**, then **Make the files**. They go to `<project>-print` beside your project.
-10. Slice the STL as it lies, and look at the preview.
+9. Repair the sketches, and click **Check again**.
+10. Click **Prepare and export**, then **Make the files**. They go to `<project>-print` beside your project.
+11. Slice the STL as it lies, and look at the preview.
 
 ![Check with an unfinished print note: the shape has no problems, and the loads and fits are still to fill in](docs/check-note.png)
 

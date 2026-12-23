@@ -74,6 +74,9 @@ class NotePanel:
         self.bed = W.QPushButton("Put this face on the bed"); self.bed.clicked.connect(lambda *_: self.on_bed()); q.addWidget(self.bed)
         f = W.QFormLayout(); f.setRowWrapPolicy(W.QFormLayout.WrapLongRows); q.addLayout(f); self.up = line("x, y, z", self.changed); self.why = line("so the hook's shape is in every layer", self.changed)
         f.addRow("Up", self.up); f.addRow("Why", self.why)
+        g = W.QGroupBox("Top edges: the chamfer on the edges that face up"); q = W.QVBoxLayout(g); v.addWidget(g)
+        self.top = W.QComboBox(); self.top.setSizeAdjustPolicy(W.QComboBox.AdjustToMinimumContentsLengthWithIcon); self.top.setMinimumContentsLength(12); self.tops = nf.top_choices(self.profile); self.top.addItems([t for _, t in self.tops]); q.addWidget(self.top)
+        l = note_label(); l.setText("An edge with no room for it gets less."); q.addWidget(l)
         g = W.QGroupBox("Loads: what pulls or bends it"); q = W.QVBoxLayout(g); v.addWidget(g)
         self.loads = Rows([("What", "a bag hangs on the arm"), ("Direction", "x, y, z"), ("It holds because", "only if it crosses the layers")], "Add a load", self.changed, self.pick_load); q.addWidget(self.loads)
         self.loads_none = line("No loads? Say why", self.changed); q.addWidget(self.loads_none)
@@ -99,7 +102,7 @@ class NotePanel:
     def load(self):
         import printnote
         self.busy = True; self.old = printnote.load(self.path()) if os.path.isfile(self.path()) else {}; f = nf.form(self.old); self.auto_why = ""
-        self.up.setText(f["up"]); self.why.setText(f["why_up"]); self.loads.fill(f["loads"]); self.fits.fill(f["fits"]); self.loads_none.setText(f["loads_none"]); self.fits_none.setText(f["fits_none"])
+        self.top.setCurrentIndex([k for k, _ in self.tops].index(f["top"])); self.up.setText(f["up"]); self.why.setText(f["why_up"]); self.loads.fill(f["loads"]); self.fits.fill(f["fits"]); self.loads_none.setText(f["loads_none"]); self.fits_none.setText(f["fits_none"])
         self.tris = where.orient().triangles(self.parts[self.shown][0].Shape); self.found = where.orient().rank(self.tris, **self.how()); self.drawn = None; self.busy = False
         if not f["up"] and self.found: self.set_up(self.found[0]["up"])
         else: self.changed()
@@ -109,7 +112,7 @@ class NotePanel:
     def switch(self, i): nf.save(self.path(), self.note()); self.shown = i; self.load()
 
     def note(self):
-        return nf.build(dict(up=self.up.text(), why_up=self.why.text(), loads=self.loads.rows(), loads_none=self.loads_none.text(),
+        return nf.build(dict(top=self.tops[self.top.currentIndex()][0], up=self.up.text(), why_up=self.why.text(), loads=self.loads.rows(), loads_none=self.loads_none.text(),
                              fits=self.fits.rows(), fits_none=self.fits_none.text()), self.old)
 
     # --- the direction
