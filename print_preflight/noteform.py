@@ -6,6 +6,8 @@ import json
 import os
 import re
 
+from .chain.orient import side
+
 
 def note_path(project, label, only):
     """where partchain.sh looks for a part's note: beside the project; with several parts, named by the part"""
@@ -119,7 +121,7 @@ PLAIN = ((r"wall (\S+) thick, the profile's least is (\S+)", r"\1 mm thick. The 
 
 def finding(f, first):
     """one finding for the list; the first of each rule also says what to do"""
-    name, do = RULES.get(f["rule"], (f["rule"], "")); name = "Floor or roof" if f["text"].startswith("floor ") else name
+    name, do = RULES.get(f["rule"], (f["rule"], "")); do = f.get("say") or do; name = "Floor or roof" if f["text"].startswith("floor ") else name
     if f["rule"] == "treatment" and "switched off" in f["text"]: do = "To have it again, select it in the tree and set Suppressed to false."
     text = next((re.sub(a, b, f["text"]) for a, b in PLAIN if re.fullmatch(a, f["text"])), f["text"]); return f"{name}: {text}" + (f"\n{do}" if first and do else "")
 
@@ -156,9 +158,7 @@ def headline(r):
 
 def up_words(up):
     """a direction in the words of FreeCAD's view cube, by the side that lies on the bed"""
-    for v, name in (((0, 0, 1), "bottom"), ((0, 0, -1), "top"), ((0, 1, 0), "front"), ((0, -1, 0), "rear"), ((1, 0, 0), "left side"), ((-1, 0, 0), "right side")):
-        if sum(a * b for a, b in zip(up, v)) > 0.999: return f"{name} on the bed"
-    return f"up is {vector_text([round(c, 2) + 0.0 for c in up])}"
+    s = side(up); return f"{s} on the bed" if s else f"up is {vector_text([round(c, 2) + 0.0 for c in up])}"
 
 
 def facts(m, best, loads):
@@ -167,7 +167,6 @@ def facts(m, best, loads):
     out.append(f"Overhang: {m['overhang']:.0f} mm\u00b2" + (f" (suggested: {best['overhang']:.0f})" if best and abs(best["overhang"] - m["overhang"]) >= 1 else "") + ".")
     if not loads: out.append("Judged by the shape alone. Add the loads: they can change the suggestion.")
     if not m["stands"]: out.append("It doesn't stand safely on the bed this way.")
-    if not m["fits"]: out.append("It is too big for the bed this way.")
     return "\n".join(out)
 
 

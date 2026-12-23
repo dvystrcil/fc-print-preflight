@@ -89,7 +89,8 @@ look good, or which fit matters. Before any loads are given, its first choice ma
 repository are printed, and one of its first three matched 31.
 
 **Your printer:** the first button you click asks for it. The form starts with the usual numbers for a 0.4 mm nozzle, and says where to
-find each one: the nozzle, the two line widths, the layer height and the bed.
+find each one: the nozzle, the two line widths, the layer height, the bed and the print height. The print height may stay empty:
+then nothing checks whether a part is too high.
 
 ![The printer form with its starting values, and where to find each number](docs/printer.png)
 

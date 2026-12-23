@@ -103,8 +103,8 @@ def crossing(loads, up):
     return sum(1 for d in map(pn._vec, loads) if d and math.degrees(math.acos(min(1.0, abs(_dot(d, up))))) < pn.ACROSS_DEG)
 
 
-def measure(tris, up, loads=(), overhang_deg=45.0, bed=None):
-    """one direction: weakest (the smallest layer, mm2), overhang and contact (mm2), height, across (loads that pull the layers apart), stands, fits"""
+def measure(tris, up, loads=(), overhang_deg=45.0, bed=None, high=None):
+    """one direction: weakest (the smallest layer, mm2), overhang and contact (mm2), height, across (loads that pull the layers apart), stands, fits, low (not higher than the printer prints; True when that isn't known)"""
     u = pn._vec(up); T = _heights(tris, u); lo = min(min(h) for h, _ in T); hi = max(max(h) for h, _ in T); tall = hi - lo
     weakest = min(_section(T, lo + tall * (END + (1 - 2 * END) * (i + 0.5) / SLICES)) for i in range(SLICES))
     contact = overhang = 0.0; foot = []; a, b = _side(u); flat = math.sin(math.radians(overhang_deg)); vol = 0.0; mid = [0.0] * 3
@@ -117,9 +117,9 @@ def measure(tris, up, loads=(), overhang_deg=45.0, bed=None):
         elif -f > (flat + 1e-6) * area: overhang += area
     H = _hull([(round(x, 6), round(y, 6)) for x, y in foot]); c = [m / vol for m in mid] if vol else mid; x, y = _dot(c, a), _dot(c, b)
     stands = len(H) > 2 and all((q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]) >= 0 for p, q in zip(H, H[1:] + H[:1])) and tall <= SLENDER * _box(H)[0]
-    s = _box([(round(_dot(p, a), 4), round(_dot(p, b), 4)) for t in tris for p in t]); 
-    return dict(up=tuple(u), weakest=weakest, overhang=overhang, contact=contact, height=tall, across=crossing(loads, u), stands=stands,
-                fits=not bed or pn.bed_turn(s[0] - 0.01, s[1] - 0.01, bed) is not None)
+    s = _box([(round(_dot(p, a), 4), round(_dot(p, b), 4)) for t in tris for p in t]); low = not high or tall <= high + 0.01
+    return dict(up=tuple(u), weakest=weakest, overhang=overhang, contact=contact, height=tall, across=crossing(loads, u), stands=stands, low=low,
+                fits=low and (not bed or pn.bed_turn(s[0] - 0.01, s[1] - 0.01, bed) is not None))
 
 
 def candidates(tris, most=12):
@@ -142,9 +142,26 @@ def order(found):
     return sorted(found, key=lambda o: (not (o["fits"] and o["stands"]), o["across"], o["weakest"] < HALF * best, round(o["overhang"], 0), -round(o["contact"], 0), o["height"]))
 
 
-def rank(tris, loads=(), overhang_deg=45.0, bed=None):
+def rank(tris, loads=(), overhang_deg=45.0, bed=None, high=None):
     """[measure(...)] for every direction that puts a flat face on the bed, best first"""
-    return order([measure(tris, u, loads, overhang_deg, bed) for u in candidates(tris)])
+    return order([measure(tris, u, loads, overhang_deg, bed, high) for u in candidates(tris)])
+
+
+def side(up):
+    """the side that lies on the bed, by the names on FreeCAD's view cube; None for a slanted one"""
+    return next((name for v, name in (((0, 0, 1), "bottom"), ((0, 0, -1), "top"), ((0, 1, 0), "front"), ((0, -1, 0), "rear"), ((1, 0, 0), "left side"), ((-1, 0, 0), "right side")) if _dot(up, v) > 0.999), None)
+
+
+def too_big(found, m, high=None):
+    """for a direction that doesn't fit: what would, in words; "" when it fits. found: rank()'s. Only flat sides were tried, and without
+    `high` (the print height) nothing knows whether it is too high, so the words say no more than that"""
+    if m["fits"]: return ""
+    ok = [o for o in found if o["fits"] and _dot(o["up"], m["up"]) < 0.9999]; best = next((o for o in ok if o["stands"]), ok[0] if ok else None)
+    if not best: return f"This part is too big for your {'printer' if high else 'bed'} on every flat side that was tried. Make it smaller, or cut it into pieces."
+    s = side(best["up"]); on = f"the {s}" if s else "the slanted side (up is " + ", ".join(f"{c:.2f}" for c in best["up"]) + ")"
+    head = "Too big for your bed this way up. " if m["low"] else "Too high for your printer this way up. "; then = "" if high else f" It is {best['height']:.0f} mm high then."
+    if not best["stands"]: return head + f"It fits only with {on} on the bed, and may tip over there.{then} Printing it in pieces is safer."
+    return head + (f"It fits with {on} on the bed." if high else f"The bed has room for it with {on} down.{then}")
 
 
 def why(o, loads):

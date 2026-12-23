@@ -133,6 +133,13 @@ class Window(unittest.TestCase):
                 p.set_up(up); spin(5); s, part, off = self.seen(up, p); self.assertLess(off, 0.01 if kind == "Orthographic" else 0.08, (kind, up)); self.assertAlmostEqual(s.x, 0, 4, (kind, up)); self.assertAlmostEqual(s.y, 0.866, 3, (kind, up)); self.assertAlmostEqual(s.z, 0.5, 3, (kind, up)); self.assertTrue(0.49 < part < 0.51 if kind == "Orthographic" else 0.35 < part < 0.55, (kind, up, part))      # in perspective near and far sides differ: about half
             p.reject(); spin(5)
 
+    def test_too_big_is_the_first_thing_the_note_says(self):
+        """with what would fit; it goes away when that is chosen"""
+        p = self.form(); p.profile = dict(p.profile, bed_mm=[45, 45], height_mm=60); p.load(); p.set_up((1, 0, 0)); spin(5)
+        first = p.state.text().split("\n")[0]; self.assertIn("Too big for your bed this way up. It fits ", first); self.assertNotIn("too big", p.facts.text())
+        ok = next(m for m in p.found if m["fits"]); p.set_up(ok["up"]); spin(5); self.assertNotIn("Too big", p.state.text())
+        p.profile = dict(p.profile, bed_mm=[5, 5]); p.load(); self.assertIn("on every flat side that was tried", p.state.text().split("\n")[0])
+
     def test_what_a_panel_leaves_free(self):
         """over the right side, over the left side, beside the view, hidden, and over nearly all of it"""
         v = Gui.activeDocument().activeView(); mw = Gui.getMainWindow(); g = v.graphicsView(); x0 = g.mapTo(mw, QtCore.QPoint(0, 0)).x(); n = g.width(); l = marks.Layers(self.doc); l.form = w = W.QWidget(mw); self.addCleanup(w.deleteLater)

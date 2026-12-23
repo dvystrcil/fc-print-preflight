@@ -113,7 +113,7 @@ class NotePanel:
         if not f["up"] and self.found: self.set_up(self.found[0]["up"])
         else: self.changed()
 
-    def how(self): return dict(loads=self.stretches(), overhang_deg=float(self.profile["teardrop"]["overhang_deg"]), bed=self.profile.get("bed_mm"))
+    def how(self): return dict(loads=self.stretches(), overhang_deg=float(self.profile["teardrop"]["overhang_deg"]), bed=self.profile.get("bed_mm"), high=self.profile.get("height_mm"))
     def stretches(self): return [d for d in (nf._vector(r[1]) for r in self.loads.rows()) if d and any(d)]
     def switch(self, i): nf.save(self.path(), self.note()); self.shown = i; self.load()
 
@@ -151,7 +151,7 @@ class NotePanel:
         else: self.layers.clear(); self.drawn = None
         self.facts.setText(nf.facts(m, self.found[0] if self.found else None, loads) if m else "")
         if m and self.why.text() in ("", self.auto_why): self.auto_why = o.why(m, loads); self.why.setText(self.auto_why); self.why.setCursorPosition(0)
-        p = printnote.problems(self.note()); self.state.setText("Still to fill in:\n" + "\n".join("• " + nf.gap(x)[2] for x in p) if p else "The note is complete."); self.busy = False
+        p = printnote.problems(self.note()); big = o.too_big(self.found, m, self.profile.get("height_mm")) if m else ""; self.state.setText((big + "\n" if big else "") + ("Still to fill in:\n" + "\n".join("• " + nf.gap(x)[2] for x in p) if p else "The note is complete.")); self.busy = False
 
     def accept(self): nf.save(self.path(), self.note()); return self._close()
     def reject(self): return self._close()

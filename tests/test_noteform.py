@@ -133,6 +133,11 @@ class NoteForm(unittest.TestCase):
         self.assertEqual(say(stale=["the shape changed"]), ("in the project, but out of date: the shape changed.", "Renew them", False)); self.assertEqual(say(off_names=["Bed chamfer"])[0], "in the project, and up to date. Switched off, and it stays off: Bed chamfer.")
         text, button, ask = say(by_hand=["Bed chamfer was changed by hand"]); self.assertTrue(ask); self.assertIn("Bed chamfer was changed by hand", text); self.assertIn("lose", text); self.assertEqual(button, "Replace my changes")
 
+    def test_a_part_too_big_says_what_would_fit(self):
+        """the check gives the note's words. A receipt from before has none, and keeps the old advice"""
+        f = dict(rule="size", text="250 x 30 mm on the bed, and the bed is 220 x 220", at=None); self.assertIn("or in pieces", nf.finding(f, True))
+        t = nf.finding(dict(f, say="It fits with the front on the bed."), True); self.assertTrue(t.endswith("\nIt fits with the front on the bed.")); self.assertNotIn("or in pieces", t)
+
     def test_a_direction_is_named_by_the_view_cube(self):
         self.assertEqual(nf.up_words((1, 0, 0)), "left side on the bed"); self.assertEqual(nf.up_words((0, 1, 0)), "front on the bed"); self.assertIn("0.71", nf.up_words((0.70711, 0.70711, 0)))
 
@@ -144,6 +149,7 @@ class NoteForm(unittest.TestCase):
         """once: the list on top of the form has it, so the facts under the choice don't"""
         note = dict(up=[0, 0, 1], why_up="x", loads=[dict(what="a bag hangs on the arm", stretch=[0, 0, 1])], fits="none: x"); (p,) = pn.problems(note)
         self.assertEqual(nf.gap(p), ("problem", "loads", "'a bag hangs on the arm' pulls the layers apart this way up. Choose another way up, or say why it holds."))
+        self.assertNotIn("too big", nf.facts(dict(weakest=96, overhang=0, across=0, stands=True, fits=False), None, [(0, 1, 0)]))      # the top of the form says it, with what would fit
         self.assertNotIn("apart", nf.facts(dict(weakest=96, overhang=0, across=1, stands=True, fits=True), None, [(0, 0, 1)]))
 
     def test_a_layer_says_how_high_it_is_and_what_hangs_in_it(self):

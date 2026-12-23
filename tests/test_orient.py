@@ -57,6 +57,21 @@ class Orient(unittest.TestCase):
         r = orient.rank(box(320, 40, 4), bed=(220, 220)); self.assertFalse(r[0]["fits"]); self.assertTrue(orient.rank(box(100, 40, 4), bed=(220, 220))[0]["fits"])
         self.assertTrue(orient.rank(box(280, 5, 4), bed=(220, 220))[0]["fits"])          # from corner to corner
 
+    def test_the_height_counts_when_it_is_known(self):
+        up = lambda **k: next(o for o in orient.rank(box(60, 40, 250), bed=(220, 220), **k) if o["up"][2] > 0.9)
+        self.assertTrue(up()["fits"]); self.assertTrue(up(high=250)["fits"]); m = up(high=249); self.assertEqual((m["fits"], m["low"]), (False, False)); self.assertTrue(up(high=300)["low"])
+
+    def test_a_part_that_does_not_fit_says_what_would(self):
+        """in four ways: another side fits; only one where it tips over; none; and without a print height the words don't claim one"""
+        def said(part, up, **k): r = orient.rank(part, bed=(220, 220), **k); return orient.too_big(r, next(o for o in r if along(o["up"], up)), k.get("high")).replace("rear", "front")      # a plain box is the same from both
+        self.assertEqual(said(box(100, 40, 40), Z), "")
+        self.assertEqual(said(box(150, 260, 200), Z, high=265), "Too big for your bed this way up. It fits with the front on the bed.")
+        self.assertEqual(said(box(150, 260, 200), Z), "Too big for your bed this way up. The bed has room for it with the front down. It is 260 mm high then.")
+        tall = said(box(100, 40, 210), Z, high=200); self.assertTrue(tall.startswith("Too high for your printer this way up. It fits with the "), tall)
+        self.assertEqual(said(box(60, 400, 10), Z, high=500), "Too big for your bed this way up. It fits only with the front on the bed, and may tip over there. Printing it in pieces is safer.")
+        self.assertEqual(said(box(400, 400, 400), Z, high=265), "This part is too big for your printer on every flat side that was tried. Make it smaller, or cut it into pieces.")
+        self.assertEqual(said(box(400, 400, 400), Z), "This part is too big for your bed on every flat side that was tried. Make it smaller, or cut it into pieces.")
+
     def test_any_direction_can_be_measured(self):
         self.assertAlmostEqual(orient.measure(HOOK, (0, 1, 0))["weakest"], 96, delta=1)
 

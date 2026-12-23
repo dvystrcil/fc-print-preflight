@@ -18,7 +18,7 @@
 # Never saves the project. A part with failures still gets its STEP, STL and receipt, to look at, unless it can't be built.
 import FreeCAD, Part, hashlib, json, os
 
-from . import floating, layers, meshcheck, prepare as pr, printcheck as pk, printnote as pn, receipt as rc, treatment as tr
+from . import floating, layers, meshcheck, orient, prepare as pr, printcheck as pk, printnote as pn, receipt as rc, treatment as tr
 
 V = FreeCAD.Vector
 prepare, rebuild = pr.prepare, tr.rebuild
@@ -85,7 +85,11 @@ def one(o, history, label, note, profile, out, name, own=None):
     bed = [float(x) for x in profile.get("bed_mm") or []]
     turn = pn.bed_turn(b.XLength, b.YLength, bed) if bed else 0
     if turn: r["warns"].append(_f("turn", f"{b.XLength:.0f} x {b.YLength:.0f} mm fits the {bed[0]:g} x {bed[1]:g} bed only when turned about {turn:.0f} degrees"))
-    if turn is None: r["warns"].append(_f("size", f"{b.XLength:.0f} x {b.YLength:.0f} mm on the bed, and the bed is {bed[0]:g} x {bed[1]:g}"))
+    high = profile.get("height_mm"); big = [f"{b.XLength:.0f} x {b.YLength:.0f} mm on the bed, and the bed is {bed[0]:g} x {bed[1]:g}"] if turn is None else []
+    if high and b.ZLength > high + 0.01: big.append(f"{b.ZLength:.0f} mm high as printed, and the printer prints {high:g} mm high")
+    if big:      # with what would fit, in the Print note's words
+        ways = orient.rank(orient.triangles(new), [l["stretch"] for l in note["loads"] if pn._vec(l.get("stretch"))] if isinstance(note.get("loads"), list) else [], float(profile["teardrop"]["overhang_deg"]), bed, high)
+        r["warns"] += [dict(_f("size", t), say=orient.too_big(ways, dict(up=pn._vec(tuple(up)), fits=False, low=turn is None), high)) for t in big[:1]] + [_f("size", t) for t in big[1:]]
     os.makedirs(out, exist_ok=True); stl = os.path.join(out, name + ".stl")
     done.exportStep(os.path.join(out, name + ".step")); mesh, _, mr, _ = meshcheck.clean_mesh(done, stl)
     if not mr["ok"]: r["fails"].append(_f("mesh", f"the STL isn't clean: {meshcheck.report_text(mr)}"))
@@ -127,6 +131,6 @@ def report(rs):
             else: out.append("  added " + ", ".join(f"{v} {k.replace('_', ' ')}" + (size if k == "top_chamfers" else "") for k, v in r["prepared"].items() if k not in ("top_chamfer", "off")))
         if r.get("measured"): out.append("  size {} x {} x {} mm as printed, {:.1f} cm3".format(*r["measured"]["size"], r["measured"]["volume"] / 1000))
         for k, key in (("FAIL", "fails"), ("warn", "warns")):
-            out += [f"  {k} {f['rule']:<8}{f['text']}" + (f"  at {tuple(f['at'])}" if f.get("at") else "") for f in r[key]]
+            out += [f"  {k} {f['rule']:<8}{f['text']}" + (f"  at {tuple(f['at'])}" if f.get("at") else "") + (f"\n                {f['say']}" if f.get("say") else "") for f in r[key]]
     bad = sum(r["result"] != "OK" for r in rs)
     return out + [f"partchain: {'FAILED' if bad or not rs else 'OK'} {len(rs)} part(s), {bad} with failures"]

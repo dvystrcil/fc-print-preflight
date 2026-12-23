@@ -11,8 +11,8 @@ def text(**k): return dict({q.key: q.start for q in pr.QUESTIONS}, **k)
 
 class Printer(unittest.TestCase):
     def test_every_question_starts_filled_in_and_is_explained(self):
-        self.assertEqual({q.key for q in pr.QUESTIONS}, {"nozzle", "line_outer", "line_inner", "layer_height", "bed_x", "bed_y"})
-        for q in pr.QUESTIONS: self.assertTrue(q.start and q.label and len(q.why) > 30, q.key)
+        self.assertEqual({q.key for q in pr.QUESTIONS}, {"nozzle", "line_outer", "line_inner", "layer_height", "bed_x", "bed_y", "height"})
+        for q in pr.QUESTIONS: self.assertTrue(q.label and len(q.why) > 30 and (q.start or q.key == "height"), q.key)
         self.assertEqual(pr.problems(text()), {})
 
     def test_the_starting_values_give_a_whole_profile(self):
@@ -41,6 +41,12 @@ class Printer(unittest.TestCase):
         thick = pr.profile(dict(pr.answers(old), layer_height="0.28"), old); self.assertEqual((thick["wall"]["min_lines"], thick["filament"], thick["teardrop"]["apex"], thick["chamfer"]["top"]), (3, "PETG", 0.28, 1.12))
         self.assertEqual(old["layer_height"], 0.2)
 
+    def test_the_print_height_may_stay_empty(self):
+        """a profile from before has none: it stays the same, and nothing asks for one"""
+        old = pr.profile(text()); self.assertNotIn("height_mm", old); self.assertEqual(pr.answers(old)["height"], ""); self.assertEqual(pr.profile(pr.answers(old), old), old)
+        new = pr.profile(dict(pr.answers(old), height="265"), old); self.assertEqual(new, dict(old, height_mm=265.0)); self.assertEqual(pr.answers(new)["height"], "265"); self.assertEqual(pr.profile(dict(pr.answers(new), height=" "), new), old)
+        self.assertEqual(list(pr.problems(text(height="tall"))), ["height"]); self.assertEqual(list(pr.problems(text(height="2"))), ["height"])
+
     def test_a_file_that_is_no_profile_is_refused_in_words(self):
         with tempfile.TemporaryDirectory() as d:
             p = os.path.join(d, "a.json")
@@ -52,7 +58,7 @@ class Printer(unittest.TestCase):
         """for partchain.sh, without FreeCAD's window"""
         with tempfile.TemporaryDirectory() as d:
             out = os.path.join(d, "mine.json"); run = lambda *a: subprocess.run([sys.executable, pr.__file__, out, *a], capture_output=True, text=True)
-            r = run("--layer-height", "0.16", "--bed", "256", "256"); self.assertEqual(r.returncode, 0, r.stderr); got = json.load(open(out)); self.assertEqual((got["layer_height"], got["bed_mm"], got["wall"]["line_outer"]), (0.16, [256.0, 256.0], 0.42))
+            r = run("--layer-height", "0.16", "--bed", "256", "256", "--height", "250"); self.assertEqual(r.returncode, 0, r.stderr); got = json.load(open(out)); self.assertEqual(got["height_mm"], 250.0); self.assertEqual((got["layer_height"], got["bed_mm"], got["wall"]["line_outer"]), (0.16, [256.0, 256.0], 0.42))
             self.assertNotEqual(run().returncode, 0, "it must not write over a file"); os.remove(out)
             r = run("--layer-height", "2"); self.assertNotEqual(r.returncode, 0); self.assertIn("layer", r.stderr); self.assertFalse(os.path.exists(out))
             self.assertEqual(run("--nozzle", "0.6", "--layer-height", "0.3").returncode, 0); self.assertEqual(json.load(open(out))["wall"]["line_outer"], 0.63)
