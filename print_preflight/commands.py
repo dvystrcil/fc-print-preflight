@@ -28,7 +28,9 @@ class _Command:
         try: stop = ready(doc) if self.needs_part else None
         except Exception as e: stop = str(e)
         if stop: tell(stop); return
-        Gui.Control.showDialog(self.panel(doc))
+        if where.printer()[0]: Gui.Control.showDialog(self.panel(doc)); return
+        from .printerpanel import PrinterPanel                # the first time: which printer? Then on to what was clicked
+        Gui.Control.showDialog(PrinterPanel(doc, self.panel))
 
 
 class Note(_Command):

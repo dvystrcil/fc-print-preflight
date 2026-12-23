@@ -48,7 +48,10 @@ def open_note(doc, part, back):
 class CheckPanel:
     WHAT = "Looks for places on your part that won't print well, the way up your print note says. It changes nothing."
 
+    shown = None
+
     def __init__(self, doc):
+        CheckPanel.shown = self
         self.doc, self.marks, self.found = doc, Findings(doc), []
         self.form = W.QWidget(); self.form.setWindowTitle("Print check"); v = W.QVBoxLayout(self.form)
         what = label(); what.setText(self.WHAT); v.addWidget(what); self.head = label(True); v.addWidget(self.head)
@@ -100,8 +103,8 @@ class CheckPanel:
         if self.found[n][0]: self.marks.look_at(self.found[n][0])
 
     def choose(self):
-        p, _ = W.QFileDialog.getOpenFileName(self.form, "The printer's print profile", os.path.dirname(where.profile()), "Print profile (*.json)")
-        if p: where.set_profile(p); self.run()
+        from .printerpanel import open_printer
+        self.marks.clear(); open_printer(self.doc, CheckPanel)
 
     def reject(self): self.marks.clear(); Gui.Control.closeDialog(); return True
     def getStandardButtons(self): return W.QDialogButtonBox.Close

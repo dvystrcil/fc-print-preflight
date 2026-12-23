@@ -82,6 +82,8 @@ def one(o, history, label, note, profile, out, name, own=None):
     r["warns"] += [f for f in layers.check(new, up, profile) if not pn.excepted(note, f["rule"], f["at"])]
     pl = as_printed(new, up); done = new.copy(); done.Placement = pl.multiply(done.Placement); b = done.optimalBoundingBox()
     r["measured"] = dict(volume=round(done.Volume, 3), area=round(done.Area, 3), size=[round(x, 3) for x in (b.XLength, b.YLength, b.ZLength)])
+    bed = [float(x) for x in profile.get("bed_mm") or []]
+    if bed and not pn.fits_bed(b.XLength, b.YLength, bed): r["warns"].append(_f("size", f"{b.XLength:.0f} x {b.YLength:.0f} mm on the bed, and the bed is {bed[0]:g} x {bed[1]:g}"))
     os.makedirs(out, exist_ok=True); stl = os.path.join(out, name + ".stl")
     done.exportStep(os.path.join(out, name + ".step")); mesh, _, mr, _ = meshcheck.clean_mesh(done, stl)
     if not mr["ok"]: r["fails"].append(_f("mesh", f"the STL isn't clean: {meshcheck.report_text(mr)}"))

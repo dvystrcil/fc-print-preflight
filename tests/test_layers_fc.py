@@ -3,9 +3,10 @@
 import os, sys, unittest
 HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.path.join(os.environ["VT350_REPO"], "platform/freecad-workbench/tests"); sys.path.insert(0, os.path.join(HERE, ".."))
 import FreeCAD, Part
+from print_preflight import printer
 from print_preflight.chain import layers, printnote as pn
 V = FreeCAD.Vector; box = lambda x, y, z, *at: Part.makeBox(x, y, z, V(*at))
-P = pn.load(os.path.join(HERE, "../../../cad/data/print-profile.json")); UP = (0, 0, 1)
+P = printer.profile(printer.START); UP = (0, 0, 1)
 def rules(sh, up=UP): return [f["rule"] for f in layers.check(sh, up, P)]
 def bridge(gap): return box(gap + 10, 6, 10).cut(box(gap, 6, 6, 5, 0, 0))
 

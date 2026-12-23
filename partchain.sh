@@ -35,7 +35,7 @@ case "${P,,}" in
 esac
 P="$(realpath "$P")"
 if (( INIT )); then exec "$HERE/printcheck.sh" --init "$P" --note "${P%.*}${BODY:+-$BODY}.print.json"; fi
-[[ -n "$PROFILE" ]] || fail "which printer? Give its numbers with --profile, or set PRINT_PROFILE"
+[[ -n "$PROFILE" ]] || fail "which printer? Give its numbers with --profile, or set PRINT_PROFILE. To make the file: python3 $HERE/print_preflight/printer.py my-printer.json (--help shows the numbers)"
 [[ -f "$PROFILE" ]] || fail "no print profile $PROFILE"
 [[ -z "$EXPECT" || -f "$EXPECT" ]] || fail "no receipt $EXPECT"
 OUT="${OUT:-${P%.*}-print}"; mkdir -p "$OUT"; OUT="$(realpath "$OUT")"; NAME="$(basename "${P%.*}")"

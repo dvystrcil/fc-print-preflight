@@ -43,7 +43,7 @@ class ExportPanel:
         self.folder = button("Open the folder", lambda: QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(folder(doc)))); self.printer = text(); v.addStretch(); self.look()
 
     def look(self):
-        p = where.profile(); self.printer.setText(f"Printer's numbers: {os.path.basename(p)}. The Check button can choose another."); self.printer.setToolTip(p); self.folder.setEnabled(os.path.isdir(folder(self.doc)))
+        p = where.profile(); self.printer.setText(f"Printer's numbers: {os.path.basename(p)}. To change them: Check, then Printer..."); self.printer.setToolTip(p); self.folder.setEnabled(os.path.isdir(folder(self.doc)))
         self.go.setText("Save the project, and make the files" if Gui.getDocument(self.doc.Name).Modified else "Make the files")
 
     def run(self):

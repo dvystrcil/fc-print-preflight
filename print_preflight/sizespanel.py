@@ -42,7 +42,7 @@ class SizesPanel:
         self.b = W.QPushButton(); self.b.clicked.connect(lambda *_: self.add()); v.addWidget(self.b); self.state = text(); self.printer = text(); v.addStretch(); self.look()
 
     def look(self):
-        p = where.profile(); self.sizes = where.chain().pn.sizes(where.chain().rc.load(p)); self.printer.setText(f"Printer's numbers: {os.path.basename(p)}. The Check button can choose another."); self.printer.setToolTip(p)
+        p = where.profile(); self.sizes = where.chain().pn.sizes(where.chain().rc.load(p)); self.printer.setText(f"Printer's numbers: {os.path.basename(p)}. To change them: Check, then Printer..."); self.printer.setToolTip(p)
         self.rows.setText("<table cellspacing=4>" + "".join(f"<tr><td><b>{k}</b></td><td>{v:g} mm</td><td>{what}</td></tr>" for k, v, what in nf.size_rows(self.sizes)) + "</table>")
         sh = sheet(self.doc); old = behind(sh, self.sizes) if sh else []; self.b.setText("Update the project" if sh else "Add them to the project"); self.b.setEnabled(not sh or bool(old))
         self.state.setText("The project doesn't have them yet." if not sh else f"In the project, but not up to date: {', '.join(old)}." if old else

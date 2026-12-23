@@ -87,4 +87,10 @@ class Walls(unittest.TestCase):
         for n in (2, 3, 4, 6): self.assertTrue(0 <= s[f"WALL{n}"] - pn.lines_width(n, **self.W) < 0.0101)      # never under a whole line
 
 
+class Bed(unittest.TestCase):
+    def test_a_part_fits_straight_turned_or_not(self):
+        for x, y, ok in ((220, 220, True), (100, 250, False), (280, 5, True), (311, 0.1, True), (312, 0.1, False), (221, 220, False), (5, 280, True), (290, 40, False)): self.assertEqual(pn.fits_bed(x, y, [220, 220]), ok, (x, y))
+        self.assertTrue(pn.fits_bed(200, 290, [300, 210])); self.assertFalse(pn.fits_bed(220, 290, [300, 210]))
+
+
 if __name__ == "__main__": unittest.main(verbosity=1)

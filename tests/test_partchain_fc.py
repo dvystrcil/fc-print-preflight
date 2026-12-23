@@ -9,10 +9,11 @@ HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() els
 sys.path[:0] = [os.path.join(HERE, ".."), os.path.join(HERE, "../../freecad")]
 import FreeCAD, Mesh, Part
 import paramdoc as pd
+from print_preflight import printer
 from print_preflight.chain import partchain as ch, receipt as rc
 
 V = FreeCAD.Vector
-PROFILE = rc.load(os.path.join(HERE, "../../../cad/data/print-profile.json"))
+PROFILE = printer.profile(printer.START)
 NOTE = {"up": [0, 0, 1], "why_up": "a test", "loads": "none: a test", "fits": "none: a test"}
 
 
@@ -50,6 +51,11 @@ class Chain(unittest.TestCase):
         self.assertEqual(b["prepared"]["top_chamfer"], dict(choice="bed", size=0.5, smaller=0)); self.assertEqual(b["prepared"]["top_chamfers"], a["prepared"]["top_chamfers"]); self.assertGreater(b["measured"]["volume"], a["measured"]["volume"])
         self.assertIn("top chamfers (0.5 mm, the same as the bed side)", "\n".join(ch.report([b]))); self.assertTrue(rc.differences(a, b))
         c, = self.go(p, lambda l, o: dict(NOTE, top_chamfer="printer")); self.assertEqual((c["stl_sha256"], c["prepared"]["top_chamfer"]["size"]), (a["stl_sha256"], 1.0))
+
+    def test_a_part_too_big_for_the_bed_is_said(self):
+        """a warning: the same files come out. A profile without a bed says nothing"""
+        p = bracket(self.at("b.FCStd")); said = lambda **k: (lambda r: (r["result"], r["stl_sha256"], [f["text"] for f in r["warns"] if f["rule"] == "size"]))(ch.run(p, lambda l, o: NOTE, dict(PROFILE, **k), self.at("out"))[0])
+        ok, stl, none = said(); self.assertEqual((ok, none), ("OK", [])); ok, small, one = said(bed_mm=[30, 20]); self.assertEqual((ok, small, len(one)), ("OK", stl, 1)); self.assertIn("the bed is 30 x 20", one[0]); self.assertEqual(said(bed_mm=None)[2], [])
 
     def test_twice_gives_the_same_part(self):
         p = bracket(self.at("b.FCStd")); a, = self.go(p); b, = self.go(p)

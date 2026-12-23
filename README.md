@@ -24,19 +24,13 @@ You need FreeCAD 26.3. Everything else is in this folder.
 2. Type `App.getUserAppDataDir()`. It prints your FreeCAD data folder.
 3. Close FreeCAD.
 4. Copy this folder (`platform/freecad-workbench`) to `Mod/PrintPreflight` in your FreeCAD data folder. Make the `Mod` folder if it isn't there.
-5. Download [`print-profile.json`](https://github.com/dvystrcil/vt350/blob/main/cad/data/print-profile.json), and change it to your printer's numbers.
-6. Start FreeCAD from a terminal, so that it knows your printer:
-
-   ```bash
-   PRINT_PROFILE=/path/to/print-profile.json /path/to/FreeCAD.AppImage
-   ```
-
-7. Choose **Print Preflight** in the workbench list.
+5. Start FreeCAD, and choose **Print Preflight** in the workbench list.
+6. Click any of its buttons. The first time, it asks for your printer's numbers (below).
 
 To remove it, delete `Mod/PrintPreflight`.
 
 **From a checkout of the VT350's repository:** make `Mod/PrintPreflight` a link to `platform/freecad-workbench`. The workbench then
-follows the checkout, and uses the VT350's numbers when you choose no others.
+follows the checkout. It uses the VT350's numbers and doesn't ask, until you choose others.
 
 **What was tried:** Linux with FreeCAD 26.3 (the AppImage). A copy in an empty FreeCAD user folder ran the note, the check, the export
 and Apply to project ([`tests/test_copy.sh`](tests/test_copy.sh)). **Not tried:** Windows, macOS, other FreeCAD versions, and FreeCAD
@@ -94,13 +88,20 @@ whose smallest layer is under half of the best one's, because a print splits the
 look good, or which fit matters. Before any loads are given, its first choice matched the way 26 of 33 parts in this
 repository are printed, and one of its first three matched 31.
 
-**Your own printer:** click **Printer...** and choose your copy of [`print-profile.json`](https://github.com/dvystrcil/vt350/blob/main/cad/data/print-profile.json).
-It is remembered.
+**Your printer:** the first button you click asks for it. The form starts with the usual numbers for a 0.4 mm nozzle, and says where to
+find each one: the nozzle, the two line widths, the layer height and the bed.
+
+![The printer form with its starting values, and where to find each number](docs/printer.png)
+
+- The chamfers and points follow from the layer height. Every other size is in the file it saves, for whoever wants to change it.
+- To change the numbers later, click **Check**, then **Printer...**
+- **I have a print profile...** takes a file somebody gave you. If you change its numbers, you get your own copy.
 
 ## Without the window
 
 `partchain.sh` sends a project through the same chain from a terminal, and `printcheck.sh` checks a finished STEP. Set
-`FREECAD_APPIMAGE` to your FreeCAD, and `PRINT_PROFILE` to your printer's numbers. `partchain.sh --help` says the rest.
+`FREECAD_APPIMAGE` to your FreeCAD, and `PRINT_PROFILE` to the file with your printer's numbers. `python3 print_preflight/printer.py my-printer.json`
+makes one, and `--help` shows its options. `partchain.sh --help` says the rest.
 
 ## Good to know
 

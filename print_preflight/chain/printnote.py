@@ -92,6 +92,13 @@ def lines_width(n, line_outer, line_inner, layer_height):
     return 2 * line_outer - lap + (n - 2) * (line_inner - lap)
 
 
+def fits_bed(x, y, bed):
+    """does a rectangle x by y fit on the bed, turned if need be? (Carver 1957: the slanted fit in a corner)"""
+    p, q = max(x, y), min(x, y); a, b = max(bed), min(bed)
+    if p <= a: return q <= b
+    s = p * p + q * q; return q <= b and b * s >= 2 * p * q * a + (p * p - q * q) * math.sqrt(s - a * a)
+
+
 def wall_profile(profile):
     """{min_wall, min_floor} in mm from a printer's print profile"""
     w = profile["wall"]; h = float(profile["layer_height"])

@@ -8,10 +8,11 @@ import json, os, shutil, sys, tempfile, traceback, unittest, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.path.join(os.environ["VT350_REPO"], "platform/freecad-workbench/tests")
 sys.path[:0] = [os.path.join(HERE, ".."), os.path.join(HERE, "../../freecad")]
 import FreeCAD, Part
+from print_preflight import printer
 from print_preflight.chain import partchain as ch, receipt as rc, treatment as tr
 
 V = FreeCAD.Vector
-PROFILE = rc.load(os.path.join(HERE, "../../../cad/data/print-profile.json")); NOTE = rc.load(os.path.join(HERE, "../example/wall-hook.print.json"))
+PROFILE = printer.profile(printer.START); NOTE = rc.load(os.path.join(HERE, "../example/wall-hook.print.json"))
 PLAIN = {"up": [0, 0, 1], "why_up": "a test", "loads": "none: a test", "fits": "none: a test"}
 NAMES = ["Hole points", "Bed chamfer", "Top chamfer"]
 

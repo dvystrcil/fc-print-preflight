@@ -40,7 +40,7 @@ J
     echo "printcheck: wrote $NOTE; fill it in (PRINT-RULES.md, \"The print note\")"; exit 0
 fi
 [[ -f "$NOTE" ]] || { echo "printcheck: FAILED: no print note $NOTE (make one: printcheck.sh --init \"$PART\")" >&2; exit 1; }
-[[ -n "$PROFILE" ]] || fail "which printer? Give its numbers with --profile, or set PRINT_PROFILE"
+[[ -n "$PROFILE" ]] || fail "which printer? Give its numbers with --profile, or set PRINT_PROFILE. To make the file: python3 $HERE/print_preflight/printer.py my-printer.json (--help shows the numbers)"
 [[ -f "$PROFILE" ]] || { echo "printcheck: FAILED: no print profile $PROFILE" >&2; exit 1; }
 APP="${FREECAD_APPIMAGE:-}"
 [[ -n "$APP" ]] || fail "set FREECAD_APPIMAGE to your FreeCAD AppImage"

@@ -20,14 +20,42 @@ def orient():
     return orient
 
 
-def profile():
-    """the print profile's path: chosen in the Check panel, else PRINT_PROFILE, else the checkout's (the VT350's)"""
+def _prefs():
     import FreeCAD
-    p = FreeCAD.ParamGet(PREFS).GetString("Profile", "") or os.environ.get("PRINT_PROFILE") or CHECKOUT
-    if not os.path.isfile(p): raise RuntimeError(f"There is no print profile at {p}. Start FreeCAD with PRINT_PROFILE set to your printer's (README.md).")
+    return FreeCAD.ParamGet(PREFS)
+
+
+def printer():
+    """(the print profile's path, ""), or (None, why the chosen one can't be used; "" when nobody chose yet). In this order: chosen in
+    the Printer form, PRINT_PROFILE, the checkout this folder is linked from (then remembered, so it stays when the folder moves)"""
+    from . import printer as pr
+    p = _prefs().GetString("Profile", "") or os.environ.get("PRINT_PROFILE")
+    if not p and os.path.isfile(CHECKOUT): p = CHECKOUT; set_profile(p)
+    bad = pr.unusable(p) if p else ""
+    return (None, bad) if bad or not p else (p, "")
+
+
+def profile():
+    p, why = printer()
+    if not p: raise RuntimeError(why or "Choose your printer first: click Check, then fill in the Printer form.")
     return p
 
 
-def set_profile(path):
+def set_profile(path): _prefs().SetString("Profile", path)
+
+
+def _own():
     import FreeCAD
-    FreeCAD.ParamGet(PREFS).SetString("Profile", path)
+    return os.path.join(FreeCAD.getUserAppDataDir(), "PrintPreflight")
+
+
+def is_own(path):
+    """did the Printer form make this file? Then it may change it"""
+    return os.path.realpath(os.path.dirname(path)) == os.path.realpath(_own())
+
+
+def new_own():
+    """a free file name for a printer of your own"""
+    n = 1
+    while os.path.exists(p := os.path.join(_own(), f"my-printer{'' if n == 1 else f'-{n}'}.json")): n += 1
+    return p

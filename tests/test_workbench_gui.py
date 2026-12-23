@@ -10,7 +10,8 @@ import FreeCAD as App, FreeCADGui as Gui
 from PySide import QtCore, QtWidgets as W
 
 SHOTS = os.environ["WB_SHOTS"]; OUT = open(os.path.join(SHOTS, "result.txt"), "w")
-from print_preflight import where, checkpanel, notepanel, layerspanel, sizespanel, exportpanel, applypanel
+from print_preflight import where, checkpanel, notepanel, layerspanel, sizespanel, exportpanel, applypanel, printerpanel, printer as pr
+PROFILE = where.profile()
 EX = os.path.join(os.path.dirname(where.HERE), "example")
 V = App.Vector
 
@@ -36,6 +37,7 @@ def shot(name): spin(); Gui.getMainWindow().grab().save(os.path.join(SHOTS, name
 
 class Window(unittest.TestCase):
     def setUp(self):
+        where.set_profile(PROFILE)
         self.t = tempfile.TemporaryDirectory(); self.p = os.path.join(self.t.name, "hook.FCStd"); shutil.copy(os.path.join(EX, "wall-hook.FCStd"), self.p)
         self.doc = App.openDocument(self.p); Gui.activateWorkbench("PrintPreflightWorkbench"); Gui.activeDocument().activeView().viewIsometric(); Gui.SendMsgToActiveView("ViewFit"); spin()
         self.body = self.doc.getObject("Hook"); self.note = os.path.join(self.t.name, "hook.print.json")
@@ -59,6 +61,48 @@ class Window(unittest.TestCase):
         if not os.environ.get("WB_COPY"): return
         where.chain(); where.orient(); home = os.path.realpath(os.environ["WB_COPY"]) + os.sep; got = {n: os.path.realpath(m.__file__) for n, m in list(sys.modules.items()) if n.split(".")[0] == "print_preflight" and getattr(m, "__file__", None)}
         self.assertGreater(len(got), 15); self.assertEqual({n: f for n, f in got.items() if not f.startswith(home)}, {}); self.assertFalse(os.path.exists(where.CHECKOUT)); self.assertEqual(where.profile(), os.environ["PRINT_PROFILE"])
+
+    def no_printer(self):
+        """as in a new installation: nothing chosen, no PRINT_PROFILE, no checkout"""
+        env, home = os.environ.pop("PRINT_PROFILE", None), where.CHECKOUT; where.CHECKOUT = "/nowhere/print-profile.json"; where.set_profile("")
+        def back():
+            where.CHECKOUT = home
+            if env: os.environ["PRINT_PROFILE"] = env
+        self.addCleanup(back)
+
+    def panel(self): spin(10); return printerpanel.PrinterPanel.shown
+
+    def test_the_first_click_asks_for_the_printer_and_goes_on(self):
+        self.no_printer(); self.open("PrintPreflight_Check"); p = self.panel(); self.assertEqual(p.answers(), {q.key: q.start for q in pr.QUESTIONS}); self.assertIn("Which printer", p.head.text()); shot("20-your-printer")
+        self.assertLessEqual(p.form.minimumSizeHint().width(), 330); p.fields["layer_height"].setText("0.9"); self.assertFalse(p.accept()); spin(5); self.assertTrue(p.wrong["layer_height"].isVisible()); self.assertFalse(p.wrong["nozzle"].isVisible()); shot("21-your-printer-wrong")
+        p.fields["layer_height"].setText("0,16"); p.fields["bed_x"].setText("20"); p.fields["bed_x"].setText("256"); self.assertTrue(p.accept()); spin(60); f = where.profile(); self.addCleanup(os.remove, f)
+        self.assertTrue(where.is_own(f)); self.assertTrue(f.startswith(App.getUserAppDataDir())); got = where.chain().rc.load(f); self.assertEqual((got["layer_height"], got["bed_mm"]), (0.16, [256.0, 220.0])); self.assertEqual(checkpanel.CheckPanel.shown.receipts[0]["profile"]["layer_height"], 0.16)
+        Gui.Control.closeDialog(); spin(5); printerpanel.PrinterPanel.shown = None; self.open("PrintPreflight_Sizes"); self.assertIsNone(self.panel(), "asked twice")
+
+    def test_cancel_at_the_first_question_opens_nothing_and_asks_again(self):
+        self.no_printer(); self.open("PrintPreflight_Export"); p = self.panel(); p.reject(); spin(10); self.assertFalse(Gui.Control.activeDialog()); self.assertIsNone(where.printer()[0]); self.open("PrintPreflight_Export"); self.assertIsNotNone(self.panel())
+
+    def test_every_button_asks_first(self):
+        self.no_printer()
+        for n in ("Sizes", "Note", "Layers", "Check", "Apply", "Export"): printerpanel.PrinterPanel.shown = None; self.open("PrintPreflight_" + n); self.assertIsNotNone(self.panel(), n); self.panel().reject(); spin(5)
+
+    def test_a_linked_checkout_keeps_its_printer_and_is_never_asked(self):
+        """the owner's setup: nothing chosen, the folder linked from the repository"""
+        self.no_printer(); where.CHECKOUT = os.path.join(self.t.name, "print-profile.json"); shutil.copy(PROFILE, where.CHECKOUT); printerpanel.PrinterPanel.shown = None
+        self.open("PrintPreflight_Check"); self.assertIsNone(self.panel()); self.assertEqual(where.profile(), where.CHECKOUT); kept = where.CHECKOUT; where.CHECKOUT = "/nowhere"; self.assertEqual(where.profile(), kept, "remembered")
+
+    def test_changing_the_printer_makes_a_copy_and_comes_back(self):
+        before = open(PROFILE, "rb").read(); self.open("PrintPreflight_Check"); checkpanel.CheckPanel.shown.choose(); spin(20); p = self.panel(); self.assertIn("that file stays as it is", p.head.text()); shot("22-change-printer"); p.reject(); spin(40); self.assertEqual(where.profile(), PROFILE)
+        checkpanel.CheckPanel.shown.choose(); spin(20); self.panel().accept(); spin(40); self.assertEqual(where.profile(), PROFILE, "OK without a change keeps the file")
+        checkpanel.CheckPanel.shown.choose(); spin(20); p = self.panel(); p.fields["bed_x"].setText("52"); p.fields["bed_y"].setText("52"); p.accept(); spin(40); f = where.profile(); self.addCleanup(os.remove, f); self.assertNotEqual(f, PROFILE); self.assertEqual(open(PROFILE, "rb").read(), before)
+        self.assertEqual({k: v for k, v in where.chain().rc.load(f).items() if k != "bed_mm"}, {k: v for k, v in where.chain().rc.load(PROFILE).items() if k != "bed_mm"}); self.assertTrue(checkpanel.CheckPanel.shown.receipts)
+
+    def test_a_new_nozzle_brings_its_lines_unless_you_typed_your_own(self):
+        self.no_printer(); self.open("PrintPreflight_Check"); p = self.panel(); p.nozzle("0.6"); self.assertEqual((p.fields["line_outer"].text(), p.fields["line_inner"].text()), ("0.63", "0.68")); p.fields["line_outer"].setText("0.7"); p.nozzle("0.4"); self.assertEqual(p.fields["line_outer"].text(), "0.7")
+
+    def test_a_printer_file_that_is_gone_or_wrong_is_said(self):
+        self.no_printer(); where.set_profile(os.path.join(self.t.name, "gone.json")); self.open("PrintPreflight_Check"); p = self.panel(); self.assertIn("gone.json", p.head.text())
+        bad = os.path.join(self.t.name, "bad.json"); open(bad, "w").write("{}"); p.use(bad); self.assertIn("bad.json", p.head.text()); self.assertTrue(Gui.Control.activeDialog()); p.use(PROFILE); spin(40); self.assertEqual(where.profile(), PROFILE); self.assertTrue(checkpanel.CheckPanel.shown.receipts)
 
     def form(self):
         p = notepanel.NotePanel(self.doc); Gui.Control.showDialog(p); spin(40); self.addCleanup(p.done); return p

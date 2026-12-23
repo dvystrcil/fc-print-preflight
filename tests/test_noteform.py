@@ -11,6 +11,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(HERE, "..")]
+from print_preflight import printer
 from print_preflight.chain import printnote as pn
 from print_preflight import noteform as nf
 
@@ -95,7 +96,7 @@ class NoteForm(unittest.TestCase):
         self.assertEqual(nf.gap("something new")[2], "something new")
 
     def test_every_rule_has_a_plain_name_and_what_to_do(self):
-        for rule in ("bed", "bore", "wall", "air", "layer", "corner", "source", "rebuild", "solid", "mesh", "treatment"): name, do = nf.RULES[rule]; self.assertNotEqual(name.lower(), "bore"); self.assertTrue(do.endswith("."), rule)
+        for rule in ("bed", "bore", "wall", "air", "layer", "size", "corner", "source", "rebuild", "solid", "mesh", "treatment"): name, do = nf.RULES[rule]; self.assertNotEqual(name.lower(), "bore"); self.assertTrue(do.endswith("."), rule)
         self.assertEqual(nf.finding(dict(rule="wall", text="wall 0.50 thick"), True), "Wall: wall 0.50 thick\n" + nf.RULES["wall"][1]); self.assertNotIn("\n", nf.finding(dict(rule="wall", text="x"), False))
         self.assertEqual(nf.headline(self.receipt()), "Hook: follows the print rules.")
 
@@ -150,7 +151,7 @@ class NoteForm(unittest.TestCase):
         self.assertEqual(nf.next_hanging(9, 12, lambda k: 6.0 if k == 9 else 0.0, 5.0), 9)
 
     def test_every_printed_size_says_what_it_is_for(self):
-        prof = pn.load(os.path.join(HERE, "../../../cad/data/print-profile.json")); rows = nf.size_rows(pn.sizes(prof))
+        prof = printer.profile(printer.START); rows = nf.size_rows(pn.sizes(prof))
         self.assertEqual([r[0] for r in rows], list(pn.sizes(prof))); self.assertTrue(all(r[2] for r in rows)); self.assertIn("4 lines", dict((r[0], r[2]) for r in rows)["WALL4"])
 
 
