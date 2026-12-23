@@ -11,8 +11,8 @@ Print shops call the check before printing the *preflight*. This is that check f
 | **Print note** | Suggests which way up to print, and draws the layers on the model. You decide. Then you write down the loads and the fits |
 | **Layers** | Cuts the model open at any layer, and draws the printed lines. Lines with nothing under them are red |
 | **Check** | Checks the part against [the print rules](https://github.com/dvystrcil/vt350/blob/main/platform/freecad/PRINT-RULES.md). Each problem is marked on the model |
-| **Apply to project** | Puts the points and chamfers into your project as ordinary Part Design features, for when you share the project itself |
-| **Prepare and export** | Makes the files for your slicer: the STL, the STEP and a receipt. It adds small points and chamfers that help the part print, and checks the part first |
+| **Apply to project** | Puts the points, slopes and chamfers into your project as ordinary Part Design features, for when you share the project itself |
+| **Prepare and export** | Makes the files for your slicer: the STL, the STEP and a receipt. It adds points, slopes and chamfers that help the part print, and checks the part first |
 
 ![Check in the dark and the light theme: a wall that is too thin beside a screw hole, marked in red on the model](docs/check.png)
 
@@ -67,8 +67,9 @@ from a package manager, Flatpak or Snap.
 The sizes have no unit: write `Printed.WALL4 + 1`, not `+ 1 mm`. If you choose another printer, click **Update the project**, and
 the sketches follow. One undo takes the spreadsheet away again.
 
-**Sharing the project itself:** the files from **Prepare and export** have the points and chamfers, but your project doesn't. If
-others should get them too, click **Apply to project**. It adds *Hole points*, *Bed chamfer* and *Top chamfer* at the end of the body.
+**Sharing the project itself:** the files from **Prepare and export** have the points, slopes and chamfers, but your project doesn't. If
+others should get them too, click **Apply to project**. It adds *Hole points*, *Slope*, *Bed chamfer* and *Top chamfer* at the end of
+the body, those that the part needs.
 
 ![The hook with its points and chamfers as three features in the tree](docs/apply.png)
 
@@ -81,6 +82,16 @@ others should get them too, click **Apply to project**. It adds *Hole points*, *
 - If you changed or moved one by hand, your version is used, also in the files. **Replace my changes** starts again from fresh ones.
 - An edge that FreeCAD can't chamfer cleanly inside the project stays sharp there, and the panel says how many.
 - A part without a Body has no history to add to. Select the solid, and make a new Body in Part Design first.
+
+**What it does about overhangs:** where a part hangs in air beside a wall, it adds a slope under it: 60 degrees, down to the wall, and as
+wide as the part that hangs. Then no support is needed there. The slope is only in the exported files, until you click **Apply to project**.
+
+- Some places get none: over or in front of a hole, the recess of a screw's head, a bridge held at both ends, or no whole wall beside
+  it. If a line hangs too far there, **Check** says why it got no slope.
+- It knows holes, but not every space that must stay free: a lead, a finger, a part that moves. Look at the exported part.
+- To leave one out, click **Apply to project**, and set **Suppressed** to true for that *Slope*. Each place has its own.
+- Or add an exception to the print note's file, with the front edge of the overhang as the place:
+  `{"rule": "slope", "at": [13, 20, 25], "why": "a lead runs here"}`.
 
 **How it suggests a direction:** no load may pull the layers apart, and then the fewest overhangs win
 ([rule 1](https://github.com/dvystrcil/vt350/blob/main/platform/freecad/PRINT-RULES.md)). Until you add the loads, it judges the shape alone: it leaves out the directions

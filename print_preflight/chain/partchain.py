@@ -3,7 +3,8 @@
 #
 #   1 rebuild   open the project, rebuild every feature from its sketches; stop at one with an error
 #   2 note      read each part's print note (print direction, loads, fits, exceptions)
-#   3 prepare   add the points on lying bores (teardrop.py) and the print chamfers (printchamfer.py): prepare.py. A project
+#   3 prepare   add the points on lying bores (teardrop.py), slopes under what hangs (slope.py) and the print chamfers
+#               (printchamfer.py): prepare.py. A project
 #               that carries them as features (treatment.py) gives the same part: they are worked out afresh, unless a
 #               person switched one off, changed or moved it. Then the project is right, and the receipt says so
 #   4 check     printcheck.py, how the printer will lay it down (layers.py), and pieces that start in mid-air (floating.py)
@@ -61,7 +62,7 @@ def as_printed(sh, up):
 
 
 def one(o, history, label, note, profile, out, name, own=None):
-    """one part's receipt; writes its files. own: what the project itself carries of the points and chamfers (treatment.settle)"""
+    """one part's receipt; writes its files. own: what the project itself carries of the points, slopes and chamfers (treatment.settle)"""
     r = dict(version=rc.VERSION, part=label, note=note, profile=rc.used(profile), freecad=".".join(FreeCAD.Version()[:3]), fails=[], warns=[], result="FAILED")
     sh = own["shape"] if own else o.Shape.copy(); r["drawn_volume"] = round(sh.Volume, 3)
     if note is None: r["fails"].append(_f("note", "no print note: make one with partchain.sh --init")); return r
@@ -73,13 +74,16 @@ def one(o, history, label, note, profile, out, name, own=None):
     if n >= FACET_EDGES: r["fails"].append(_f("source", f"its curves are flat facets ({n} edges), from an STL: no helper can see its bores. Draw it again with real circles")); return r
     try: up = V(*note["up"]); up.normalize()
     except Exception: r["fails"] += [_f("note", p) for p in pn.problems(note)]; return r
-    if own and own["by_hand"]: new, r["prepared"] = sh, dict(by_hand=own["by_hand"])
-    else: new, r["prepared"] = prepare(sh, up, note, profile, own and own["off"])
+    if own and own["by_hand"]: new, r["prepared"], work = sh, dict(by_hand=own["by_hand"]), {}
+    else: new, r["prepared"], work = pr.plan(sh, up, note, profile, own and own["off"])
     if own:
         r["warns"] += [_f("treatment", t) for t in own["said"]]
         if own["off_names"]: r["prepared"]["off"] = own["off_names"]
     got = tr.allow(pk.check(new, note, profile), own); r["fails"] += got["fails"]; r["warns"] += got["warns"]
     r["warns"] += [f for f in layers.check(new, up, profile) if not pn.excepted(note, f["rule"], f["at"])]
+    for f in r["warns"]:                                          # why nothing was built up to it
+        q = min((q for q in work.get("left", []) if f["rule"] == "air" and V(*q["at"]).distanceToPoint(V(*f["at"])) < q["far"] + 2), key=lambda q: V(*q["at"]).distanceToPoint(V(*f["at"])), default=None)
+        if q: f["say"] = f"It got no slope: {q['why']}. Change the drawing there, or use a support."
     pl = as_printed(new, up); done = new.copy(); done.Placement = pl.multiply(done.Placement); b = done.optimalBoundingBox()
     r["measured"] = dict(volume=round(done.Volume, 3), area=round(done.Area, 3), size=[round(x, 3) for x in (b.XLength, b.YLength, b.ZLength)])
     bed = [float(x) for x in profile.get("bed_mm") or []]
@@ -127,7 +131,7 @@ def report(rs):
         out.append(f"{r['part']}: {r['result']}")
         if r.get("prepared"):
             t = r["prepared"].get("top_chamfer"); size = f" ({t['size']:g} mm, " + ("the same as the bed side" if t["choice"] == "bed" else "the printer's size") + (f"; {t['smaller']} smaller for lack of room" if t["smaller"] else "") + ")" if t else ""
-            if "by_hand" in r["prepared"]: out.append("  added nothing: the project's own points and chamfers were changed by hand, and are used as they are")
+            if "by_hand" in r["prepared"]: out.append("  added nothing: the project's own points, slopes and chamfers were changed by hand, and are used as they are")
             else: out.append("  added " + ", ".join(f"{v} {k.replace('_', ' ')}" + (size if k == "top_chamfers" else "") for k, v in r["prepared"].items() if k not in ("top_chamfer", "off")))
         if r.get("measured"): out.append("  size {} x {} x {} mm as printed, {:.1f} cm3".format(*r["measured"]["size"], r["measured"]["volume"] / 1000))
         for k, key in (("FAIL", "fails"), ("warn", "warns")):

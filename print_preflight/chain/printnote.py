@@ -10,11 +10,11 @@
 #    "fits": [{"what": "...", "clearance": 0.2, "why": "..."}],      mm, total (negative: a press fit)
 #    "top_chamfer": "bed",                     the edges that face up: "bed" gives them the bed side's size, "printer" (or no
 #                                              such line) the printer's own
-#    "exceptions": [{"rule": "bed|bore|wall|air|layer", "at": [x, y, z], "why": "...", "within": 1.0}]}
+#    "exceptions": [{"rule": "bed|bore|slope|wall|air|layer", "at": [x, y, z], "why": "...", "within": 1.0}]}
 # loads and fits may be a sentence instead of a list when there are none ("none: a cover, nothing pushes on it").
 import json, math
 
-RULES = ("bed", "bore", "wall", "air", "layer")
+RULES = ("bed", "bore", "slope", "wall", "air", "layer")
 TOPS = ("printer", "bed")
 ACROSS_DEG = 45.0          # a stretch closer than this to `up` pulls the layers apart more than it runs along them
 

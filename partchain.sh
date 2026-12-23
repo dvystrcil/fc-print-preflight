@@ -46,7 +46,7 @@ PARTCHAIN_PROJECT="$P" PARTCHAIN_PROFILE="$(realpath "$PROFILE")" PARTCHAIN_OUT=
     PRINT_PREFLIGHT="$HERE" $QUEUE "${FREECAD[@]}" "$HERE/headless.FCMacro" >"$LOG" 2>&1 || true
 # FreeCAD exits 0 even when a script fails to load: only the result line counts
 grep -q '^partchain: ' "$LOG" || { tail -20 "$LOG" >&2; fail "FreeCAD stopped before a result (all of it: $LOG)"; }
-sed -n '/^[^ ].*: \(OK\|FAILED\)$/,$p' "$LOG" | grep -E '^  (added|size|FAIL|warn) |: (OK|FAILED)' | grep -v '^partchain: ' || true
+sed -n '/^[^ ].*: \(OK\|FAILED\)$/,$p' "$LOG" | grep -E '^  (added|size|FAIL|warn) |^ {16}|: (OK|FAILED)' | grep -v '^partchain: ' || true
 RESULT="$(grep '^partchain: ' "$LOG" | tail -1)"
 if [[ -n "$EXPECT" ]]; then
     [[ -f "$OUT/$NAME.receipt.json" ]] || fail "no receipt to compare: $RESULT"

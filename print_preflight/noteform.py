@@ -123,7 +123,7 @@ def finding(f, first):
     """one finding for the list; the first of each rule also says what to do"""
     name, do = RULES.get(f["rule"], (f["rule"], "")); do = f.get("say") or do; name = "Floor or roof" if f["text"].startswith("floor ") else name
     if f["rule"] == "treatment" and "switched off" in f["text"]: do = "To have it again, select it in the tree and set Suppressed to false."
-    text = next((re.sub(a, b, f["text"]) for a, b in PLAIN if re.fullmatch(a, f["text"])), f["text"]); return f"{name}: {text}" + (f"\n{do}" if first and do else "")
+    text = next((re.sub(a, b, f["text"]) for a, b in PLAIN if re.fullmatch(a, f["text"])), f["text"]); return f"{name}: {text}" + (f"\n{do}" if do and (first or f.get("say")) else "")
 
 
 def top_choices(profile):
@@ -134,7 +134,7 @@ def top_choices(profile):
 def top_words(r):
     """what a receipt says about the edges that face up; "" when the part wasn't prepared"""
     if r.get("prepared") is None or r.get("note") is None: return ""
-    if "by_hand" in r["prepared"]: return "The points and chamfers are the ones in your project."
+    if "by_hand" in r["prepared"]: return "The points, slopes and chamfers are the ones in your project."
     if any(re.fullmatch(r"Top chamfer( \(.*\))?", n) for n in r["prepared"].get("off", [])): return "Top edges: switched off in the project."
     bed = r["note"].get("top_chamfer") == "bed"; c = r["profile"]["chamfer"]; n = r["prepared"].get("top_chamfer", {}).get("smaller")
     room = " Less where an edge has no room." if n is None else f" {n} edge{'s have' if n > 1 else ' has'} no room for it and got less." if n else ""
@@ -142,7 +142,7 @@ def top_words(r):
 
 
 def applied(own):
-    """(where the points and chamfers of a part stand, the button's words, does the button lose a person's work); own: treatment.look()"""
+    """(where the points, slopes and chamfers of a part stand, the button's words, does the button lose a person's work); own: treatment.look()"""
     if own is None: return "not in the project yet.", "Add them to the project", False
     off = f" Switched off, and {'they stay' if len(own['off_names']) > 1 else 'it stays'} off: {', '.join(own['off_names'])}." if own["off_names"] else ""; old = f"out of date: {', '.join(own['stale'])}"
     if own["by_hand"]: return "in the project, with your own changes: " + "; ".join(own["by_hand"]) + "." + (f" They may be {old}." if own["stale"] else "") + " New ones go to the end of the body, and you lose those changes." + off, "Replace my changes", True

@@ -1,5 +1,5 @@
 """The Layers panel: the part cut open at one layer, with that layer's printed lines on it (platform/freecad/layers.py). It shows the
-part as it is printed, with the points and chamfers the chain adds. Nothing in the project changes."""
+part as it is printed, with the points, slopes and chamfers the chain adds. Nothing in the project changes."""
 import os
 
 import FreeCAD as App

@@ -110,6 +110,12 @@ class Chain(unittest.TestCase):
         r, = self.go(p, lambda l, o: dict(NOTE, exceptions=[dict(rule="air", at=at, why="a break-off support", within=3)])); self.assertNotIn("air", self.text(r))
 
 
+    def test_an_arm_gets_its_slope_and_a_place_without_one_says_why(self):
+        s = Part.makeBox(6, 40, 40).fuse(Part.makeBox(9, 12, 6, V(5, 14, 25))).removeSplitter(); r, = self.go(self.solid("g.FCStd", s)); self.assertEqual((r["result"], r["prepared"]["slopes"]), ("OK", 1), self.text(r)); self.assertGreater(r["measured"]["volume"], r["drawn_volume"])
+        self.assertFalse([f for f in r["warns"] if f["rule"] == "air"]); self.assertIn("1 slopes", "\n".join(ch.report([r])))
+        r, = self.go(self.solid("h.FCStd", s.cut(Part.makeCylinder(2, 20, V(10, 20, 20))))); self.assertNotIn("slopes", r["prepared"]); f = [f for f in r["warns"] if f["rule"] == "air"][0]; self.assertIn("a slope would close a hole", f["say"])
+
+
 try: ok = unittest.TextTestRunner(stream=sys.stdout, verbosity=1).run(unittest.defaultTestLoader.loadTestsFromTestCase(Chain)).wasSuccessful()
 except Exception: traceback.print_exc(file=sys.stdout); ok = False
 sys.stdout.flush(); os._exit(0 if ok else 1)

@@ -117,6 +117,22 @@ class Treat(unittest.TestCase):
         self.assertEqual(d["made"], NAMES[:2]); self.assertEqual(d["dropped"], 8); self.assertEqual(self.b.Tip.Label, "Bed chamfer"); self.assertAlmostEqual(self.b.Shape.Volume, self.f("Bed chamfer").Shape.Volume, 6); self.assertTrue(real(self.f("Bed chamfer"), self.f("Hole points"), 0.5))
         self.assertFalse(real(self.f("Bed chamfer"), self.f("Hole points"), 0.2))
 
+    def arms(self):
+        s = Part.makeBox(6, 40, 40).fuse([Part.makeBox(9, 8, 6, V(5, 4, 25)), Part.makeCylinder(3, 9, V(5, 30, 25), V(1, 0, 0))]).removeSplitter(); self.make(s); self.b.Placement = FreeCAD.Placement(V(5, 6, 7), FreeCAD.Rotation(V(0, 0, 1), 30)); self.doc.recompute(); return self.b.Shape.Volume
+
+    def test_slopes_are_pads_that_make_the_same_part_as_the_export(self):
+        v = self.arms(); r = self.chain(PLAIN); self.assertEqual(r["prepared"]["slopes"], 2); d = self.apply(PLAIN); self.assertEqual(d["made"][:2], ["Slope", "Slope 2"]); self.assertAlmostEqual(self.b.Shape.Volume, r["measured"]["volume"], 2); self.assertGreater(self.b.Shape.Volume, v)
+        self.assertTrue(all(o.FullyConstrained for o in self.b.Group if o.TypeId == "Sketcher::SketchObject")); q = self.chain(PLAIN); self.assertEqual(self.said(q), ""); self.same(r, q); self.apply(PLAIN); self.assertEqual(self.solids().count("Slope"), 1); tr.remove(self.b); self.assertAlmostEqual(self.b.Shape.Volume, v, 6)
+
+    def test_one_slope_switched_off_stays_off(self):
+        self.arms(); self.apply(PLAIN); whole = self.b.Shape.Volume; self.f("Slope 2").Suppressed = True; self.doc.recompute(); r = self.chain(PLAIN); self.assertIn("Slope 2 is switched off", self.said(r)); self.assertEqual(r["prepared"]["slopes"], 1); self.assertLess(r["measured"]["volume"], whole - 50)
+        self.apply(PLAIN); self.assertEqual([o.Label for o in self.b.Group if getattr(o, "Suppressed", False)], ["Slope 2"]); self.same(r, self.chain(PLAIN))
+
+    def test_a_project_from_before_there_were_slopes_is_out_of_date_only_when_it_needs_one(self):
+        def old():
+            for o in tr.ours(self.b): setattr(o, tr.PROP, json.dumps(dict(tr.mark(o), v=1)))
+        self.apply(); old(); self.assertEqual(self.said(self.chain()), ""); self.arms(); self.apply(PLAIN); old(); self.assertIn("this version adds slopes", self.said(self.chain(PLAIN)))
+
     def test_a_tiny_change_counts_and_noise_does_not(self):
         a = tr.made_from(self.b.Shape, NOTE, PROFILE); b = json.loads(json.dumps(a)); b["shape"] = [x * (1 + 1e-9) + 1e-5 * (abs(x) < 1e-3) for x in b["shape"]]; self.assertEqual(tr.changed(a, b), []); self.set("SCREW_1", 22.01); self.assertEqual(tr.changed(a, tr.made_from(self.b.Shape, NOTE, PROFILE)), ["the shape changed"])
 

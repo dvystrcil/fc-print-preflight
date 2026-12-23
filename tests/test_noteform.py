@@ -126,7 +126,7 @@ class NoteForm(unittest.TestCase):
 
     def test_what_the_project_carries_is_said_in_words(self):
         c = dict(first_layer=0.5, top=1.0, top_step=0.2); r = dict(note={}, profile=dict(chamfer=c), prepared=dict(off=["Top chamfer"])); self.assertEqual(nf.top_words(r), "Top edges: switched off in the project.")
-        self.assertEqual(nf.top_words(dict(r, prepared=dict(by_hand=["x"]))), "The points and chamfers are the ones in your project.")
+        self.assertEqual(nf.top_words(dict(r, prepared=dict(by_hand=["x"]))), "The points, slopes and chamfers are the ones in your project.")
         f = dict(rule="treatment", text="Top chamfer is switched off in the project, so the part doesn't have it"); self.assertIn("Suppressed", nf.finding(f, True)); self.assertNotIn("Apply", nf.finding(f, True)); self.assertIn("Apply to project", nf.finding(dict(f, text="out of date"), True))
         say = lambda **k: nf.applied(dict(off_names=[], by_hand=[], stale=[], said=[]) | k)
         self.assertEqual(nf.applied(None), ("not in the project yet.", "Add them to the project", False)); self.assertEqual(say(), ("in the project, and up to date.", "Make them again", False))

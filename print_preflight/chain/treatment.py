@@ -1,11 +1,11 @@
-"""The points and print chamfers as features in the FreeCAD project itself (vt350#453), so a shared file carries them.
+"""The points, slopes and print chamfers as features in the FreeCAD project itself (vt350#453), so a shared file carries them.
 
     d = tr.apply(body, note, profile)      # one undo step; never saves. Again: takes the old ones out first, never stacks
     tr.remove(body)                        # apply_all(doc, [(body, note)], profile) and remove(*bodies): several parts, one undo
     own, problems = tr.settle(doc, parts, note_of, profile)      # for the chain, on a throwaway copy: changes that document
 
 - Ordinary Part Design features at the end of the body: sketches and pockets (points), subtractive cones (the roof over a blind
-  bore), chamfers. Anybody can open, change, move or switch them off (Suppressed) in a FreeCAD without this code.
+  bore), sketches and pads (slopes), chamfers. Anybody can open, change, move or switch them off (Suppressed) in a FreeCAD without this code.
 - Ours are known by a text property (PROP), not by their name. It also holds what they were made from, and how we left them.
 - The sizes depend on the faces next to an edge, so a treatment is always worked out from the shape WITHOUT ours.
 - A person's changes win. Switched off stays off; changed or moved by hand is used as it is, and only replaced when they agree.
@@ -13,11 +13,11 @@
 import json, os, tempfile
 
 import FreeCAD, Part, Sketcher
-from . import prepare as pr, printchamfer as pc, printnote as pn
+from . import prepare as pr, printchamfer as pc, printnote as pn, slope
 
 V = FreeCAD.Vector
 PROP = "PrintPreflight"
-CUTS = "the points and chamfers"
+CUTS = "the points, slopes and chamfers"
 
 
 class Refused(Exception): """it can't be done; the text says why, and what to do"""
@@ -55,7 +55,7 @@ def _state(o):
     """a feature's own settings, as a person can change them. The edges' names aren't in it: FreeCAD renames those itself"""
     n = lambda x: round(float(x), 4); s = dict(type=o.TypeId, expr=sorted(map(str, o.ExpressionEngine)))
     if o.TypeId == "PartDesign::Chamfer": s.update(size=n(o.Size), kind=str(o.ChamferType), all=bool(o.UseAllEdges), edges=len(o.Base[1]))
-    elif o.TypeId == "PartDesign::Pocket": s.update(length=n(o.Length), kind=str(o.Type), side=str(o.SideType), reversed=bool(o.Reversed))
+    elif o.TypeId in ("PartDesign::Pocket", "PartDesign::Pad"): s.update(length=n(o.Length), kind=str(o.Type), side=str(o.SideType), reversed=bool(o.Reversed))
     elif o.TypeId == "PartDesign::SubtractiveCone": s.update(size=[n(o.Radius1), n(o.Radius2), n(o.Height)], at=[n(x) for x in o.Placement.toMatrix().A])
     elif o.TypeId == "Sketcher::SketchObject":
         s.update(at=[n(x) for x in o.Placement.toMatrix().A], drawn=[[n(x) + 0.0 for p in (g.StartPoint, g.EndPoint) for x in p[:2]] if isinstance(g, Part.LineSegment) else g.TypeId for g in o.Geometry], held=len(o.Constraints))
@@ -73,8 +73,8 @@ def made_from(sh, note, profile):
     """what a treatment depends on, as numbers that can be compared"""
     s = _solid(sh); m = s.MatrixOfInertia.A; c = s.CenterOfMass if hasattr(s, "CenterOfMass") else s.CenterOfGravity
     return json.loads(json.dumps(dict(shape=[s.Volume, s.Area, c.x, c.y, c.z] + [m[i] for i in (0, 1, 2, 5, 6, 10)],
-                                      note=[[float(x) for x in note["up"]], pn.top_chamfer(note, profile)[0], [e for e in note.get("exceptions", []) if e.get("rule") in ("bed", "bore")]],
-                                      printer=[profile["chamfer"], {k: v for k, v in profile["teardrop"].items() if not k.startswith("_")}])))
+                                      note=[[float(x) for x in note["up"]], pn.top_chamfer(note, profile)[0], [e for e in note.get("exceptions", []) if e.get("rule") in ("bed", "bore", "slope")]],
+                                      printer=[profile["chamfer"], {k: v for k, v in profile["teardrop"].items() if not k.startswith("_")}] + ([profile["slope"]] if "slope" in profile else []))))
 
 
 def changed(a, b):
@@ -118,7 +118,9 @@ def settle(doc, parts, note_of, profile):
         if not r: continue
         note = note_of(o); stale = []
         if not bad and note is not None:
-            try: stale = changed(r["input"], made_from(o.Shape, note, profile))
+            try:
+                stale = changed(r["input"], made_from(o.Shape, note, profile))
+                if min(mark(f).get("v", 1) for f in ours(o)) < 2 and slope.slope(o.Shape, V(*note["up"]), profile)[1]: stale.append("this version adds slopes under what hangs")
             except (KeyError, TypeError, ValueError): pass         # an unfinished note: the check names that
         if "the shape changed" not in stale: r["edited"] += r["repicked"]
         hand = _by_hand(r)
@@ -180,6 +182,17 @@ def _points_sketch(body, label, group):
     sk.Visibility = False; return sk
 
 
+def _slope_sketch(body, label, q):
+    """a slope's outline, square to its width; its first corner, the overhang's front edge, is the sketch's origin"""
+    sk = _new(body, "Sketcher::SketchObject", label + " sketch"); sk.MapMode = "Deactivated"; sk.Placement = q["at"]; C = Sketcher.Constraint; P = [V(x, y) for x, y in q["points"]]; n = len(P)
+    g = [sk.addGeometry(Part.LineSegment(P[i], P[(i + 1) % n]), False) for i in range(n)]
+    for i in range(n): sk.addConstraint(C("Coincident", g[i], 2, g[(i + 1) % n], 1))
+    sk.addConstraint(C("Coincident", g[0], 1, -1, 1))
+    for i in range(1, n):
+        for k, v, axis in (("DistanceX", P[i].x, -2), ("DistanceY", P[i].y, -1)): sk.addConstraint(C("PointOnObject", g[i], 1, axis) if abs(v) < 1e-7 else C(k, -1, 1, g[i], 1, v))
+    sk.Visibility = False; return sk
+
+
 def _index(edge, sh):
     """the name of the edge of sh that lies on `edge`, or None"""
     e = pc._on_line(edge, sh); return None if e is None else next(f"Edge{i}" for i, x in enumerate(sh.Edges, 1) if x.isSame(e))
@@ -230,6 +243,10 @@ def _add(body, work, up, sizes):
             sk = _points_sketch(body, label, g); f = _new(body, "PartDesign::Pocket", label); f.Profile = sk; f.Type = "Length"; f.Length = g[0]["length"]; made.append((sk, "sketch", [], []))
         doc.recompute(); made.append((f, "points", places, []))
         if not f.isValid(): raise Refused(f"FreeCAD can't cut {label}: {f.getStatusString()}. Nothing was changed.")
+    for i, q in enumerate(work["slopes"], 1):
+        label = pr.ROLES["slope"] + (f" {i}" if i > 1 else ""); v = _solid(_steps(body)[-1].Shape).Volume; sk = _slope_sketch(body, label, dict(q, at=back.multiply(q["at"])))
+        f = _new(body, "PartDesign::Pad", label); f.Profile = sk; f.Type = "Length"; f.Length = q["length"]; doc.recompute(); made += [(sk, "sketch", [], []), (f, "slope", [[round(x, 4) for x in q["centre"]]], [])]
+        if not f.isValid() or len(f.Shape.Solids) != 1 or f.Shape.Volume <= v: raise Refused(f"FreeCAD can't add {label}: {f.getStatusString()}. Nothing was changed.")
     for role in ("bottom", "top"):
         mine = [(e, d) for e, d, k in work["edges"] if k == role]
         for size in sorted({d for _, d in mine}, reverse=True):
@@ -254,7 +271,7 @@ def _add(body, work, up, sizes):
 def _take_out(body):
     _drop(body, *reversed(ours(body)))
     bad = [o.Label for o in body.Group if not o.isValid()]
-    if bad: raise Refused(f"{_names(bad)} {'are' if len(bad) > 1 else 'is'} built on the points and chamfers, and would break without them. Move {'them' if len(bad) > 1 else 'it'} to edges of your own first. Nothing was changed.")
+    if bad: raise Refused(f"{_names(bad)} {'are' if len(bad) > 1 else 'is'} built on {CUTS}, and would break without them. Move {'them' if len(bad) > 1 else 'it'} to edges of your own first. Nothing was changed.")
     _show(body)
 
 
@@ -277,11 +294,11 @@ def _step(doc, name, do):
     doc.commitTransaction(); return r
 
 
-def remove(*bodies): _step(bodies[0].Document, "Take the points and chamfers out", lambda: [_take_out(b) for b in bodies])
+def remove(*bodies): _step(bodies[0].Document, "Take the points, slopes and chamfers out", lambda: [_take_out(b) for b in bodies])
 
 
 def apply(body, note, profile, replace=False):
-    """put the points and chamfers into the project, in place of any we made before; -> dict(made=[label], off=[label], dropped, differs)"""
+    """put the points, slopes and chamfers into the project, in place of any we made before; -> dict(made=[label], off=[label], dropped, differs)"""
     return apply_all(body.Document, [(body, note)], profile, replace)[0]
 
 
@@ -306,8 +323,8 @@ def _apply(body, note, profile, replace):
     made, dropped = _add(body, work, up, dict(bottom=float(profile["chamfer"]["first_layer"]), top=pn.top_chamfer(note, profile)[1])); differs = abs(body.Shape.Volume - want.Volume)
     for f, role, places, lines in made:
         g = [o.Name for o in _steps(body)]; f.addProperty("App::PropertyString", PROP, "Print Preflight", "Made by Print Preflight. Clear this text to make the feature your own.")
-        setattr(f, PROP, json.dumps(dict(v=1, role=role, places=places, lines=lines, after=g[:g.index(f.Name)] if f.Name in g else [], input=start, left=_state(f))))
-    if not _sound(body, body.Tip): raise Refused("The part doesn't come out whole with the points and chamfers in it. Nothing was changed.")
+        setattr(f, PROP, json.dumps(dict(v=2, role=role, places=places, lines=lines, after=g[:g.index(f.Name)] if f.Name in g else [], input=start, left=_state(f))))
+    if not _sound(body, body.Tip): raise Refused("The part doesn't come out whole with the points, slopes and chamfers in it. Nothing was changed.")
     off = [f for f, role, places, _ in made if role != "sketch" and places and all(pr.is_off(old["off"], role, p) for p in places)]
     for f in off: f.Suppressed = True
     body.touch(); body.Document.recompute(); _show(body)

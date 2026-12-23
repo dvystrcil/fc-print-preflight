@@ -50,7 +50,7 @@ class Check(_Command):
 
 
 class Apply(_Command):
-    def GetResources(self): return dict(MenuText="Apply to project", Pixmap=where.icon("apply"), ToolTip="Put the points and print chamfers into the project as features, so a file you share has them")
+    def GetResources(self): return dict(MenuText="Apply to project", Pixmap=where.icon("apply"), ToolTip="Put the points, slopes and print chamfers into the project as features, so a file you share has them")
 
     def panel(self, doc):
         from .applypanel import ApplyPanel
@@ -58,7 +58,7 @@ class Apply(_Command):
 
 
 class Export(_Command):
-    def GetResources(self): return dict(MenuText="Prepare and export", Pixmap=where.icon("export"), ToolTip="Add the points and print chamfers, check the part, and write its STL, STEP and receipt")
+    def GetResources(self): return dict(MenuText="Prepare and export", Pixmap=where.icon("export"), ToolTip="Add the points, slopes and print chamfers, check the part, and write its STL, STEP and receipt")
 
     def panel(self, doc):
         from .exportpanel import ExportPanel

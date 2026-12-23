@@ -1,4 +1,4 @@
-"""The Apply to project panel: the points and print chamfers as ordinary features in the project (platform/chain/treatment.py), so a
+"""The Apply to project panel: the points, slopes and print chamfers as ordinary features in the project (platform/chain/treatment.py), so a
 shared file has them for anybody with FreeCAD. One undo takes them out. It never saves the project."""
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -15,7 +15,7 @@ class ApplyPanel:
         ApplyPanel.shown = self; self.doc = doc; self.parts = [o for o, _ in where.chain().parts(doc)]; self.part = None; self.form = W.QWidget(); self.form.setWindowTitle("Apply to project"); v = W.QVBoxLayout(self.form)
         def text(): l = label(); v.addWidget(l); return l
         def button(name, f): b = W.QPushButton(name); b.clicked.connect(lambda *_: f()); v.addWidget(b); return b
-        text().setText("Use this when others should get them too, or to change them yourself: it puts the small points and chamfers that help the part print into your project, as ordinary Part Design features at the end of the body. Anybody can open the file, and change them or switch them off. Your own features and sketches stay as they are.")
+        text().setText("Use this when others should get them too, or to change them yourself: it puts the points, slopes and chamfers that help the part print into your project, as ordinary Part Design features at the end of the body. Anybody can open the file, and change them or switch them off. Your own features and sketches stay as they are.")
         self.state = text(); self.go = button("", self.run); self.out = button("Take them out", self.remove); self.note = button("Open the print note", lambda: open_note(doc, self.part, ApplyPanel))
         text().setText("Prepare and export doesn't need this. Its files have them either way, unless you switched one off here."); v.addStretch(); self.look()
 
@@ -29,7 +29,7 @@ class ApplyPanel:
                 n = note(o.Label, one) or {}; name = "" if one else f"{o.Label}: "
                 if not o.isDerivedFrom("PartDesign::Body"): stop = True; lines.append(f"{name}{o.Label} is a finished solid without a Body, so there is no history to add to. Select it, and make a new Body in Part Design: the Body starts from it."); continue
                 if where.chain().pn._vec(n.get("up")) is None: stop = True; self.part = self.part or o.Label; lines.append(f"{name}First say which way up it prints, in the print note."); continue
-                s, w, ask = nf.applied(tr.look(o, n, profile)); lines.append(f"{name}The points and chamfers are {s}"); words.append(w); self.asks |= ask; self.todo.append((o, n))
+                s, w, ask = nf.applied(tr.look(o, n, profile)); lines.append(f"{name}The points, slopes and chamfers are {s}"); words.append(w); self.asks |= ask; self.todo.append((o, n))
         except Exception as e: stop = True; lines.append(f"The project can't be read: {e}"); App.Console.PrintError(f"Print Preflight: {type(e).__name__}: {e}\n")
         finally: W.QApplication.restoreOverrideCursor()
         order = ["Replace my changes", "Renew them", "Add them to the project", "Make them again"]; self.go.setText(min(words, key=order.index) if words else order[2]); self.go.setEnabled(bool(words) and not stop)
