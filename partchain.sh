@@ -10,7 +10,7 @@
 #   --profile the printer's data. Default: PRINT_PROFILE
 #   --expect  a receipt from an earlier run (yours or somebody else's): fail if this isn't the same part (one-part projects)
 # The project is never changed. The last line is "partchain: OK ..." (exit 0) or "partchain: FAILED ..." (exit 1).
-# FreeCAD: FREECAD_APPIMAGE. HEAVY_RUN is optional: a program that starts FreeCAD for you, such as a queue for heavy jobs.
+# FreeCAD: FREECAD_APPIMAGE when it is set, else the one it finds (find_freecad.sh has the places). HEAVY_RUN is optional: a program that starts FreeCAD for you, such as a queue for heavy jobs.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 P=""; OUT=""; INIT=0; BODY=""; EXPECT=""; PROFILE="${PRINT_PROFILE:-}"
@@ -39,13 +39,11 @@ if (( INIT )); then exec "$HERE/printcheck.sh" --init "$P" --note "${P%.*}${BODY
 [[ -f "$PROFILE" ]] || fail "no print profile $PROFILE"
 [[ -z "$EXPECT" || -f "$EXPECT" ]] || fail "no receipt $EXPECT"
 OUT="${OUT:-${P%.*}-print}"; mkdir -p "$OUT"; OUT="$(realpath "$OUT")"; NAME="$(basename "${P%.*}")"
-APP="${FREECAD_APPIMAGE:-}"
-[[ -n "$APP" ]] || fail "set FREECAD_APPIMAGE to your FreeCAD AppImage"
-[[ -x "$APP" ]] || fail "no FreeCAD at $APP: set FREECAD_APPIMAGE to yours"
+source "$HERE/find_freecad.sh"; WHY="$(find_freecad 2>&1 >/dev/null)" || fail "$WHY"; find_freecad
 QUEUE="${HEAVY_RUN:-}"; [[ -x "$QUEUE" ]] || QUEUE=""
 LOG="$OUT/partchain.log"; rm -f "$LOG" "$OUT/$NAME.receipt.json"      # an old receipt must not stand in for this run's
 PARTCHAIN_PROJECT="$P" PARTCHAIN_PROFILE="$(realpath "$PROFILE")" PARTCHAIN_OUT="$OUT" \
-    $QUEUE "$APP" freecadcmd "$HERE/headless_fc.py" >"$LOG" 2>&1 || true
+    $QUEUE "${FREECAD[@]}" "$HERE/headless_fc.py" >"$LOG" 2>&1 || true
 # FreeCAD exits 0 even when a script fails to load: only the result line counts
 grep -q '^partchain: ' "$LOG" || { tail -20 "$LOG" >&2; fail "FreeCAD stopped before a result (all of it: $LOG)"; }
 sed -n '/^[^ ].*: \(OK\|FAILED\)$/,$p' "$LOG" | grep -E '^  (added|size|FAIL|warn) |: (OK|FAILED)' | grep -v '^partchain: ' || true

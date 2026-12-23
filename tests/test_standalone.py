@@ -4,7 +4,7 @@
   python3 platform/freecad-workbench/tests/test_standalone.py        # last line "standalone: OK" / "standalone: FAILED"
 
 What needs FreeCAD (a copy in an empty user folder, driven through its buttons) is test_copy.sh, beside this."""
-import ast, glob, os, re, subprocess, sys, unittest
+import ast, glob, os, re, subprocess, sys, unittest, zipfile
 
 WB = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); PACK = os.path.join(WB, "print_preflight"); CHAIN = os.path.join(PACK, "chain")
 OLD = os.path.join(WB, "../freecad")                               # vt350's own scripts import the shared modules from here
@@ -33,6 +33,19 @@ class Standalone(unittest.TestCase):
     def test_nothing_goes_on_the_shared_import_path(self):
         """another addon may have a module called layers too"""
         for p in code(): self.assertNotRegex(open(p, encoding="utf-8").read(), r"sys\.path", rel(p))
+
+    def test_no_path_from_one_computer(self):
+        """a home folder in the code, the docs or the example only works for its owner; platform/chain's own scripts too"""
+        seen = 0
+        for d, ds, fs in list(os.walk(WB)) + [(os.path.join(WB, "../chain"), [], [os.path.basename(p) for p in glob.glob(os.path.join(WB, "../chain/*.sh"))])]:
+            for n in fs:
+                p = os.path.join(d, n)
+                if n.endswith((".pyc", ".png")) or n == os.path.basename(__file__): continue
+                if n.endswith(".FCStd"):
+                    with zipfile.ZipFile(p) as z: data = b"".join(z.read(i) for i in z.namelist())
+                else: data = open(p, "rb").read()
+                seen += 1; self.assertIsNone(re.search(rb"/home/\w|/Users/\w|C:\\Users", data), rel(p))
+        self.assertGreater(seen, 40)
 
     def test_no_link_leads_out_of_the_folder(self):
         for d, ds, fs in os.walk(WB):

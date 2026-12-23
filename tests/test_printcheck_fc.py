@@ -1,13 +1,13 @@
 # Tests for printcheck.py (the shared print check). Needs FreeCAD:
 #
-#   APP=/home/dan/FreeCAD/FreeCAD_26.3-Linux-x86_64.AppImage
+#   APP=<your FreeCAD AppImage>
 #   $APP freecadcmd $PWD/platform/freecad-workbench/tests/test_printcheck_fc.py     # prints "Ran N tests" + "OK"/"FAILED", exit 0/1
 #
 # Not in CI (no FreeCAD there); the note's rules and the wall arithmetic are (test_printnote.py).
 import math, os, sys, traceback, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else \
-    os.path.join(os.environ.get("VT350_REPO", "/home/dan/Code/vt350"), "platform/freecad-workbench/tests")
+    os.path.join(os.environ["VT350_REPO"], "platform/freecad-workbench/tests")
 sys.path[:0] = [os.path.join(HERE, ".."), os.path.join(HERE, "../../freecad")]
 import FreeCAD, Part
 from print_preflight.chain import printcheck as pk, printchamfer as pc, teardrop as td

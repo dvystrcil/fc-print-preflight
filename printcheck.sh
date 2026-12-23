@@ -9,7 +9,7 @@
 #   --profile the printer's data. Default: PRINT_PROFILE
 # Prints each finding with its place in the part's own coordinates. The last line is "printcheck: OK ..." (exit 0) or
 # "printcheck: FAILED ..." (exit 1). Takes about 5 s a part and under 1 GB.
-# FreeCAD: FREECAD_APPIMAGE. HEAVY_RUN is optional: a program that starts FreeCAD for you, such as a queue for heavy jobs.
+# FreeCAD: FREECAD_APPIMAGE when it is set, else the one it finds (find_freecad.sh has the places). HEAVY_RUN is optional: a program that starts FreeCAD for you, such as a queue for heavy jobs.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 fail() { echo "printcheck: FAILED: $1" >&2; exit 1; }
@@ -42,13 +42,11 @@ fi
 [[ -f "$NOTE" ]] || { echo "printcheck: FAILED: no print note $NOTE (make one: printcheck.sh --init \"$PART\")" >&2; exit 1; }
 [[ -n "$PROFILE" ]] || fail "which printer? Give its numbers with --profile, or set PRINT_PROFILE. To make the file: python3 $HERE/print_preflight/printer.py my-printer.json (--help shows the numbers)"
 [[ -f "$PROFILE" ]] || { echo "printcheck: FAILED: no print profile $PROFILE" >&2; exit 1; }
-APP="${FREECAD_APPIMAGE:-}"
-[[ -n "$APP" ]] || fail "set FREECAD_APPIMAGE to your FreeCAD AppImage"
-[[ -x "$APP" ]] || fail "no FreeCAD at $APP: set FREECAD_APPIMAGE to yours"
+source "$HERE/find_freecad.sh"; WHY="$(find_freecad 2>&1 >/dev/null)" || fail "$WHY"; find_freecad
 QUEUE="${HEAVY_RUN:-}"; [[ -x "$QUEUE" ]] || QUEUE=""
 LOG="$(mktemp)"; trap 'rm -f "$LOG"' EXIT
 PRINTCHECK_PART="$PART" PRINTCHECK_NOTE="$(realpath "$NOTE")" PRINTCHECK_PROFILE="$(realpath "$PROFILE")" \
-    $QUEUE "$APP" freecadcmd "$HERE/headless_fc.py" >"$LOG" 2>&1 || true
+    $QUEUE "${FREECAD[@]}" "$HERE/headless_fc.py" >"$LOG" 2>&1 || true
 # FreeCAD exits 0 even when a script fails to load: only the result line counts
 grep -q '^printcheck: ' "$LOG" || { echo "printcheck: FAILED: FreeCAD stopped before a result:" >&2; tail -20 "$LOG" >&2; exit 1; }
 grep -E '^  (FAIL|warn) |^printcheck: ' "$LOG"

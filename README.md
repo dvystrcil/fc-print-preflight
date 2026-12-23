@@ -99,8 +99,9 @@ find each one: the nozzle, the two line widths, the layer height and the bed.
 
 ## Without the window
 
-`partchain.sh` sends a project through the same chain from a terminal, and `printcheck.sh` checks a finished STEP. Set
-`FREECAD_APPIMAGE` to your FreeCAD, and `PRINT_PROFILE` to the file with your printer's numbers. `python3 print_preflight/printer.py my-printer.json`
+`partchain.sh` sends a project through the same chain from a terminal, and `printcheck.sh` checks a finished STEP. They find
+your FreeCAD on the `PATH`, or as an AppImage in `~/FreeCAD`, `~/Applications`, `~/Downloads` or `/opt`, and say which one they took. To name
+another, set `FREECAD_APPIMAGE`. Set `PRINT_PROFILE` to the file with your printer's numbers. `python3 print_preflight/printer.py my-printer.json`
 makes one, and `--help` shows its options. `partchain.sh --help` says the rest.
 
 ## Good to know

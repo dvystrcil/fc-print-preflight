@@ -2,7 +2,7 @@
 # Does a plain copy of the workbench folder work, with no checkout around it? Needs FreeCAD and xvfb-run (Linux).
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-#   FREECAD_APPIMAGE=... platform/freecad-workbench/tests/test_copy.sh [DIR]
+#   platform/freecad-workbench/tests/test_copy.sh [DIR]          FreeCAD as in partchain.sh: FREECAD_APPIMAGE, else the one it finds
 #
 # Copies the folder into an empty FreeCAD user folder under DIR (default: a temporary one, deleted afterwards), and from there:
 #   1 makes a print profile with printer.py's starting values, runs partchain.sh on the example, and compares its receipt
@@ -11,7 +11,8 @@
 # WB_ONLY="name parts" runs only those window tests. The last line is "copy: OK" (exit 0) or "copy: FAILED ..." (exit 1).
 set -euo pipefail
 fail() { echo "copy: FAILED: $1"; exit 1; }
-SRC="$(cd "$(dirname "$0")/.." && pwd)"; APP="${FREECAD_APPIMAGE:-}"; [[ -x "$APP" ]] || fail "set FREECAD_APPIMAGE to your FreeCAD AppImage"
+SRC="$(cd "$(dirname "$0")/.." && pwd)"; source "$SRC/find_freecad.sh"; WHY="$(find_freecad 2>&1 >/dev/null)" || fail "$WHY"; find_freecad
+if (( ${#FREECAD[@]} == 2 )); then APP="${FREECAD[0]}"; else APP="$(dirname "${FREECAD[0]}")/freecad"; fi; [[ -x "$APP" ]] || fail "no FreeCAD with a window: set FREECAD_APPIMAGE to an AppImage"
 if [[ -n "${1:-}" ]]; then D="$(realpath -m "$1")"; [[ ! -e "$D" ]] || fail "$D is already there"; mkdir -p "$D"; else D="$(mktemp -d)"; trap 'rm -rf "$D"' EXIT; fi
 mkdir -p "$D/user/Mod" "$D/shots" "$D/part"; cp -r "$SRC" "$D/user/Mod/PrintPreflight"
 WB="$D/user/Mod/PrintPreflight"; find "$WB" -name __pycache__ -prune -exec rm -r {} +
