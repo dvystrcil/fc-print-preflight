@@ -1,0 +1,84 @@
+"""The Layers panel: the part cut open at one layer, with that layer's printed lines on it (platform/freecad/layers.py). It shows the
+part as it is printed, with the points and chamfers the chain adds. Nothing in the project changes."""
+import os
+
+import FreeCAD as App
+import FreeCADGui as Gui
+from PySide import QtCore, QtWidgets as W
+
+from . import noteform as nf, where
+from .marks import OneLayer
+
+
+class LayersPanel:
+    def __init__(self, doc):
+        self.doc, self.parts, self.marks, self.s, self.profile = doc, where.chain().parts(doc), OneLayer(doc), None, where.chain().rc.load(where.profile())
+        self.most = float(self.profile.get("air", {}).get("max_strand", 5.0))
+        self.form = W.QWidget(); self.form.setWindowTitle("Layers"); v = W.QVBoxLayout(self.form)
+        self.part = W.QComboBox(); self.part.addItems([o.Label for o, _ in self.parts]); self.part.setVisible(len(self.parts) > 1); v.addWidget(self.part)
+        def text(): l = W.QLabel(); l.setWordWrap(True); l.setMinimumWidth(60); v.addWidget(l); return l
+        self.way = text(); row = W.QHBoxLayout(); v.addLayout(row)
+        self.slider = W.QSlider(QtCore.Qt.Horizontal); self.slider.setPageStep(10); row.addWidget(self.slider, 1); self.box = W.QSpinBox(); row.addWidget(self.box)
+        self.words = text(); self.next = W.QPushButton("Next layer that hangs"); self.next.clicked.connect(lambda *_: self.go_next()); v.addWidget(self.next)
+        self.above = W.QPushButton("Look from above the bed"); self.above.clicked.connect(lambda *_: self.look_down()); v.addWidget(self.above)
+        text().setText("Orange: a line of wall. Blue: a thin strip where no whole line fits. Red: nothing under it. The inside, in grey, gets the slicer's infill or solid lines.")
+        text().setText("It works like a slicer with classic walls. Bridges and seams aren't shown."); v.addStretch()
+        self.slider.valueChanged.connect(self.box.setValue); self.box.valueChanged.connect(self.slider.setValue); self.slider.valueChanged.connect(lambda n: self.show(n - 1))
+        self.part.currentIndexChanged.connect(self.load); self.load(0)
+
+    def note(self, i):
+        p = nf.note_path(self.doc.FileName, self.parts[i][0].Label, len(self.parts) == 1)
+        return where.chain().pn.load(p) if os.path.isfile(p) else {}
+
+    def load(self, i):
+        self.marks.clear(); self.s = None; ok = False; W.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
+        try: self.slice(i); ok = True
+        except Exception as e: self.way.setText(f"The layers can't be shown: {e}"); self.words.setText(""); App.Console.PrintError(f"Print Preflight: {type(e).__name__}: {e}\n")
+        finally: W.QApplication.restoreOverrideCursor()
+        for w in (self.slider, self.box, self.next, self.above): w.setEnabled(ok)
+        if not ok: return
+        for w in (self.slider, self.box): w.blockSignals(True); w.setRange(1, self.s.count); w.setValue((self.s.count + 1) // 2); w.blockSignals(False)
+        self.show(self.slider.value() - 1); self.face_it()
+
+    def slice(self, i):
+        ch = where.chain(); import layers
+        sh, note = self.parts[i][0].Shape.copy(), self.note(i); up = ch.pn._vec(note.get("up")); said = "from the print note"
+        if len(sh.Solids) != 1: raise ValueError(f"the part must be one solid, and it is {len(sh.Solids)}")
+        if up is None:
+            o = where.orient(); found = o.rank(o.triangles(sh), overhang_deg=float(self.profile["teardrop"]["overhang_deg"]), bed=self.profile.get("bed_mm"))
+            if not found: raise ValueError("no print direction. Use the Print note button first")
+            up = found[0]["up"]; said = "suggested: there is no print note yet"
+        self.up = tuple(up)
+        try: new, _ = ch.prepare(sh.Solids[0], App.Vector(*self.up), note, self.profile)
+        finally: App.setActiveDocument(self.doc.Name)          # the chamfers are cut in a project of their own, which closes after: without this no button works
+        self.s = layers.Sliced(new, self.up, self.profile); self.bore = layers._in_a_bore(new, self.s); self.way.setText(f"{nf.up_words(self.up)[0].upper()}{nf.up_words(self.up)[1:]} ({said}).")
+
+    def hangs(self, k):
+        """(the lengths that count, how many are in a lying bore): Check leaves a bore's roof to its point, so this does too"""
+        out, bores = [], 0
+        for l in self.s.air(k):
+            m = l.interpolate(0.5, normalized=True)
+            if self.bore(self.s.back(m.x, m.y, (k + 0.5) * self.s.h)): bores += 1
+            else: out.append(l.length)
+        return out, bores
+
+    def show(self, k):
+        if self.s is None: return
+        out, bores = self.hangs(k); self.words.setText(nf.layer_words(k, self.s.count, self.s.h, out, self.most) + ("\nRed in a lying bore is normal: the point at its top closes it." if bores else ""))
+        self.marks.show(self.s, k, self.up)
+
+    def go_next(self):
+        W.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
+        try: k = nf.next_hanging(self.slider.value() - 1, self.s.count, lambda n: max(self.hangs(n)[0], default=0.0), self.most)
+        finally: W.QApplication.restoreOverrideCursor()
+        if k is None: self.words.setText(self.words.text().split("\n")[0] + f"\nNo layer has a strand over {self.most:g} mm hanging in air.")
+        else: self.slider.setValue(k + 1); self.show(k); self.face_it()
+
+    def face_it(self):
+        """turn the view only when the cut faces away from it, or nearly: from there the layer can't be seen"""
+        d = Gui.getDocument(self.doc.Name).ActiveView.getViewDirection()
+        if sum(a * b for a, b in zip(d, self.up)) > -0.3: self.look_down()
+
+    def look_down(self): v = Gui.getDocument(self.doc.Name).ActiveView; v.setViewDirection(tuple(-c for c in self.up)); v.fitAll()
+    def reject(self): self.marks.clear(); Gui.Control.closeDialog(); return True
+    def getStandardButtons(self): return W.QDialogButtonBox.Close

@@ -3,13 +3,13 @@
 #
 #   D=$(mktemp -d); FREECAD_USER_HOME=$D WB_SHOTS=$D xvfb-run -a -s "-screen 0 1312x860x24" $APP -M $PWD/platform/freecad-workbench \
 #       $PWD/platform/freecad-workbench/tests/test_workbench_gui.py        # result in $D/result.txt, screenshots beside it. Clicks need libXtst
-import ctypes, hashlib, os, shutil, sys, tempfile, traceback, unittest
+import ctypes, hashlib, os, shutil, sys, tempfile, time, traceback, unittest
 
 import FreeCAD as App, FreeCADGui as Gui
 from PySide import QtCore, QtWidgets as W
 
 SHOTS = os.environ["WB_SHOTS"]; OUT = open(os.path.join(SHOTS, "result.txt"), "w")
-from print_preflight import where, checkpanel, notepanel
+from print_preflight import where, checkpanel, notepanel, layerspanel, sizespanel
 EX = os.path.join(where.ROOT, "platform/chain/example")
 V = App.Vector
 
@@ -47,11 +47,11 @@ class Window(unittest.TestCase):
         i = next(i for i, f in enumerate(self.body.Shape.Faces, 1) if f.Surface.TypeId == "Part::GeomPlane" and f.normalAt(0, 0).isEqual(V(*way), 1e-6))
         Gui.Selection.clearSelection(); Gui.Selection.addSelection(self.body.Tip, f"Face{i}")
 
-    def open(self, name): Gui.runCommand(name); spin(); self.assertTrue(Gui.Control.activeDialog())
+    def open(self, name): Gui.runCommand(name); spin(); self.assertTrue(Gui.Control.activeDialog(), name)
 
-    def test_both_buttons_are_in_the_toolbar(self):
+    def test_all_buttons_are_in_the_toolbar(self):
         self.assertIn("PrintPreflight_Check", Gui.listCommands()); bars = [b for b in Gui.getMainWindow().findChildren(W.QToolBar) if b.windowTitle() == "Print Preflight"]
-        self.assertEqual(len([a for a in bars[0].actions() if not a.isSeparator()]), 2)
+        self.assertEqual(len([a for a in bars[0].actions() if not a.isSeparator()]), 4)
 
     def form(self):
         p = notepanel.NotePanel(self.doc); Gui.Control.showDialog(p); spin(40); self.addCleanup(p.done); return p
@@ -101,13 +101,54 @@ class Window(unittest.TestCase):
     def test_no_note_yet_says_which_button_to_use(self):
         p = checkpanel.CheckPanel(self.doc); self.assertIn("Print note button", p.head.text()); p.marks.clear()
 
+    def layers(self):
+        p = layerspanel.LayersPanel(self.doc); Gui.Control.showDialog(p); self.addCleanup(p.marks.clear); spin(); return p
+
+    def test_the_slider_shows_the_layer_the_note_asks_for(self):
+        shutil.copy(os.path.join(EX, "wall-hook.print.json"), self.note); g = Gui.activeDocument().activeView().getSceneGraph(); before, n = g.getNumChildren(), len(self.doc.Objects); t = time.time()
+        p = self.layers(); first = time.time() - t; self.assertIn("from the print note", p.way.text()); self.assertEqual(p.slider.maximum(), p.s.count); self.assertEqual(g.getNumChildren(), before + 2)
+        p.look_down(); shot("6-layers"); t = time.time(); steps = range(1, p.s.count + 1, max(1, p.s.count // 20))
+        for k in steps: p.slider.setValue(k); self.assertIn(f"Layer {k} of", p.words.text()); self.assertEqual(p.box.value(), k)
+        print(f"layers: open {first:.2f} s, a step {(time.time() - t) / len(steps):.3f} s", file=OUT); self.assertEqual(g.getNumChildren(), before + 2)
+        self.assertLessEqual(p.form.minimumSizeHint().width(), 320); p.reject(); self.assertEqual((g.getNumChildren(), len(self.doc.Objects)), (before, n))
+
+    def test_the_cut_hides_what_is_above_the_layer(self):
+        """pixels, not nodes: a cut that doesn't cut would pass every other test"""
+        def orange(): spin(20); i = Gui.getMainWindow().grab().toImage(); return sum(1 for x in range(400, i.width(), 3) for y in range(120, i.height() - 60, 3) if (lambda c: c.red() > 230 and 110 < c.green() < 170 and c.blue() < 60)(i.pixelColor(x, y)))
+        p = self.layers(); p.look_down(); n = orange(); self.assertGreater(n, 30); p.marks.view.getSceneGraph().removeChild(p.marks.plane); self.assertLess(orange(), n / 4); p.marks.plane = None
+
+    def test_a_cut_that_faces_away_turns_the_view_and_another_leaves_it(self):
+        view = Gui.activeDocument().activeView(); see = lambda: tuple(view.getViewDirection()); old = see()
+        with open(self.note, "w") as f: f.write('{"up": [0, 1, 0]}')
+        p = self.layers(); self.assertLess(see()[1], -0.9); p.reject(); view.viewIsometric(); spin()
+        with open(self.note, "w") as f: f.write('{"up": [0, 0, 1]}')
+        self.layers(); self.assertTrue(V(*see()).isEqual(V(*old), 1e-3), (see(), old))
+
+    def test_without_a_note_the_layers_say_the_direction_is_suggested(self):
+        p = self.layers(); self.assertIn("suggested", p.way.text()); self.assertFalse(os.path.exists(self.note)); p.go_next(); self.assertIn("No layer has", p.words.text())
+
+    def test_next_goes_to_the_layer_that_hangs(self):
+        with open(self.note, "w") as f: f.write('{"up": [0, 1, 0]}')
+        p = self.layers(); want = where.chain(); import layers; got = layers.check(want.prepare(self.body.Shape.copy().Solids[0], V(0, 1, 0), {}, p.profile)[0], (0, 1, 0), p.profile); hang = [f for f in got if f["rule"] == "air"]
+        p.go_next(); spin(); print("hangs:", [f["text"] for f in hang], "|", p.words.text().replace("\n", " "), file=OUT); (self.assertIn("build the part up", p.words.text()) if hang else self.assertIn("No layer has", p.words.text())); shot("7-hangs")
+
+    def test_the_printed_sizes_drive_a_sketch(self):
+        p = sizespanel.SizesPanel(self.doc); Gui.Control.showDialog(p); n = len(self.doc.Objects); spin(5); self.assertEqual(len(self.doc.Objects), n); p.b.click(); spin(); sh = sizespanel.sheet(self.doc)
+        self.assertEqual(sh.WALL4, 1.62); self.assertFalse(p.b.isEnabled()); shot("8-sizes"); self.assertLessEqual(p.form.minimumSizeHint().width(), 320); b = self.doc.addObject("Part::Box", "B"); b.setExpression("Length", "Printed.WALL4 + 1"); self.doc.recompute(); self.assertAlmostEqual(b.Length.Value, 2.62)
+        sh.set("WALL4", "9"); sh.set("A40", "mine"); self.doc.recompute(); p.look(); self.assertIn("WALL4", p.state.text()); p.b.click(); self.assertAlmostEqual(b.Length.Value, 2.62); self.assertEqual((sh.get("A40"), len(self.doc.Objects)), ("mine", n + 2)); p.reject()
+
+    def test_adding_the_sizes_is_one_step_to_undo(self):
+        self.doc.UndoMode = 1; n = len(self.doc.Objects); sizespanel.put(self.doc, dict(LAYER=0.2)); self.doc.undo(); self.assertEqual(len(self.doc.Objects), n)
+
     def test_the_buttons_open_their_panels(self):
-        self.open("PrintPreflight_Note"); Gui.Control.closeDialog(); spin(); self.open("PrintPreflight_Check"); Gui.Control.closeDialog()
+        
+        for n in ("Note", "Check", "Layers", "Sizes"): self.open("PrintPreflight_" + n); self.assertEqual(App.ActiveDocument, self.doc, n); Gui.Control.closeDialog(); spin()
 
 
 def go():
     Gui.getMainWindow().showMaximized(); Gui.getMainWindow().resize(1312, 860); spin(50)
-    try: unittest.TextTestRunner(stream=OUT, verbosity=2).run(unittest.defaultTestLoader.loadTestsFromTestCase(Window))
+    L = unittest.TestLoader(); L.testNamePatterns = [f"*{n}*" for n in os.environ.get("WB_ONLY", "").split()] or None      # WB_ONLY="buttons layers": only those
+    try: unittest.TextTestRunner(stream=OUT, verbosity=2).run(L.loadTestsFromTestCase(Window))
     except Exception: traceback.print_exc(file=OUT)
     OUT.flush(); os._exit(0)
 

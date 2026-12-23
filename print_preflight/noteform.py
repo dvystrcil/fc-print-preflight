@@ -88,3 +88,21 @@ def facts(m, best, loads):
     if not m["stands"]: out.append("It doesn't stand safely on the bed this way.")
     if not m["fits"]: out.append("It is too big for the bed this way.")
     return "\n".join(out)
+
+
+def layer_words(k, count, h, hangs, most=5.0):
+    """one layer in words; hangs: the lengths of its strands with nothing under them"""
+    out = f"Layer {k + 1} of {count}, from {k * h:.4g} to {(k + 1) * h:.4g} mm above the bed."
+    if not hangs: return out
+    long = max(hangs); n = len(hangs); return out + f"\n{n} strand{'s hang' if n > 1 else ' hangs'} in air, the longest {long:.1f} mm: " + ("build the part up to it." if long > most else "short enough to print.")
+
+
+def next_hanging(k, count, longest, most):
+    """the next layer after k, going round, with a strand longer than `most`; None when there is none"""
+    return next((n % count for n in range(k + 1, k + count + 1) if longest(n % count) > most), None)
+
+
+def size_rows(sizes):
+    """[(name, mm, what it is)] for the printed sizes"""
+    what = dict(LAYER="one layer: make heights a whole number of these", LINE_OUT="an outer line", LINE_IN="an inner line")
+    return [(k, v, what.get(k) or f"a wall of {k[4:]} lines") for k, v in sizes.items()]

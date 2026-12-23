@@ -69,6 +69,20 @@ class NoteForm(unittest.TestCase):
         m = dict(weakest=96, overhang=0, across=1, stands=True, fits=True); best = dict(m, weakest=504, across=0); t = nf.facts(m, best, [(0, 1, 0)])
         self.assertIn("96 mm\u00b2 (suggested: 504)", t); self.assertIn("pulls the layers apart", t); self.assertNotIn("suggested", nf.facts(best, best, []))
 
+    def test_a_layer_says_how_high_it_is_and_what_hangs_in_it(self):
+        self.assertEqual(nf.layer_words(0, 60, 0.2, []), "Layer 1 of 60, from 0 to 0.2 mm above the bed.")
+        t = nf.layer_words(11, 60, 0.2, [7.25, 1.0], 5.0); self.assertIn("Layer 12 of 60, from 2.2 to 2.4 mm", t); self.assertIn("7.2 mm", t.replace("7.3", "7.2")); self.assertIn("build the part up", t)
+        self.assertIn("short enough", nf.layer_words(11, 60, 0.2, [1.0], 5.0))
+
+    def test_the_next_hanging_layer_goes_round_and_leaves_short_strands_out(self):
+        air = {3: [6.0], 5: [1.0], 9: [8.0]}; longest = lambda k: max(air.get(k, [0.0]))
+        self.assertEqual([nf.next_hanging(k, 12, longest, 5.0) for k in (0, 3, 9)], [3, 9, 3]); self.assertIsNone(nf.next_hanging(0, 12, lambda k: 1.0, 5.0))
+        self.assertEqual(nf.next_hanging(9, 12, lambda k: 6.0 if k == 9 else 0.0, 5.0), 9)
+
+    def test_every_printed_size_says_what_it_is_for(self):
+        prof = pn.load(os.path.join(HERE, "../../../cad/data/print-profile.json")); rows = nf.size_rows(pn.sizes(prof))
+        self.assertEqual([r[0] for r in rows], list(pn.sizes(prof))); self.assertTrue(all(r[2] for r in rows)); self.assertIn("4 lines", dict((r[0], r[2]) for r in rows)["WALL4"])
+
 
 if __name__ == "__main__":
     unittest.main()

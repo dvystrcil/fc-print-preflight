@@ -1,11 +1,11 @@
-"""The two buttons."""
+"""The buttons."""
 import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtWidgets
 
 from . import where
 
-NAMES = ["PrintPreflight_Note", "PrintPreflight_Check"]
+NAMES = ["PrintPreflight_Sizes", "PrintPreflight_Note", "PrintPreflight_Layers", "PrintPreflight_Check"]
 
 
 def tell(text): QtWidgets.QMessageBox.information(Gui.getMainWindow(), "Print Preflight", text)
@@ -19,11 +19,13 @@ def ready(doc):
 
 
 class _Command:
+    needs_part = True
+
     def IsActive(self): return App.ActiveDocument is not None and not Gui.Control.activeDialog()
 
     def Activated(self, *_):
         doc = App.ActiveDocument
-        try: stop = ready(doc)
+        try: stop = ready(doc) if self.needs_part else None
         except Exception as e: stop = str(e)
         if stop: tell(stop); return
         Gui.Control.showDialog(self.panel(doc))
@@ -45,4 +47,22 @@ class Check(_Command):
         return CheckPanel(doc)
 
 
-Gui.addCommand(NAMES[0], Note()); Gui.addCommand(NAMES[1], Check())
+class Layers(_Command):
+    def GetResources(self): return dict(MenuText="Layers", Pixmap=where.icon("layers"), ToolTip="Go through the part layer by layer: the printed lines, and what hangs in air")
+
+    def panel(self, doc):
+        from .layerspanel import LayersPanel
+        return LayersPanel(doc)
+
+
+class Sizes(_Command):
+    needs_part = False                                        # useful before there is a part to print
+
+    def GetResources(self): return dict(MenuText="Printed sizes", Pixmap=where.icon("sizes"), ToolTip="Add this printer's line, wall and layer sizes to the project, for sketches to use")
+
+    def panel(self, doc):
+        from .sizespanel import SizesPanel
+        return SizesPanel(doc)
+
+
+for _n, _c in zip(NAMES, (Sizes, Note, Layers, Check)): Gui.addCommand(_n, _c())

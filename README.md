@@ -1,13 +1,15 @@
 # Print Preflight: a FreeCAD workbench
 
-Two buttons that get a part ready for 3D printing without leaving FreeCAD. They run [the print chain](../chain/README.md) on
+Four buttons that get a part ready for 3D printing without leaving FreeCAD. They run [the print chain](../chain/README.md) on
 your own computer, and need no AI.
 
 Print shops call the check before printing the *preflight*. This is that check for a 3D part.
 
 | Button | What it does |
 |---|---|
+| **Printed sizes** | Adds this printer's own sizes to your project: a layer, a line, and walls of 2, 3, 4 and 6 whole lines. Your sketches can use them |
 | **Print note** | Suggests which way up to print, and draws the layers on the model. You decide. Then you write down the loads and the fits |
+| **Layers** | Cuts the model open at any layer, and draws the printed lines. Lines with nothing under them are red |
 | **Check** | Checks the part against [the print rules](../freecad/PRINT-RULES.md). Each problem is marked on the model |
 
 ![A wall that is too thin beside a screw hole, marked in red on the model](docs/check.png)
@@ -40,9 +42,21 @@ To remove it, delete the link.
 3. Keep the suggested direction, or choose another one in the list. To use a face of your own, click it on the model, then
    click **Put ... on the bed**.
 4. Add the loads and the fits. The lines at the top say what is still missing.
-5. Click **OK**, then **Check**.
-6. Click a line in the list to see its place. Red must be repaired. Orange is for you to look at.
-7. Repair the sketches, and click **Check again**.
+5. Click **OK**.
+6. Click **Layers**, and move the slider. **Next layer that hangs** goes to a line that would be printed in air.
+7. Click **Check**. Click a line in the list to see its place. Red must be repaired. Orange is for you to look at.
+8. Repair the sketches, and click **Check again**.
+
+![The hook with its front on the bed, cut open where its tip starts: the red line is printed in air](docs/layers.png)
+
+**Walls that come out whole:** a wall prints cleanly when it is a whole number of lines wide.
+
+1. Click **Printed sizes**, then **Add them to the project**. It adds a spreadsheet named *Printed*.
+2. Edit a dimension in your sketch, and click its **f(x)** button.
+3. Type `Printed.WALL4` for a wall of four lines, or `Printed.LAYER * 5` for a step of five layers.
+
+The sizes have no unit: write `Printed.WALL4 + 1`, not `+ 1 mm`. If you choose another printer, click **Update the project**, and
+the sketches follow. This is the only button that changes your project, and one undo takes it back.
 
 **How it suggests a direction:** no load may pull the layers apart, and then the fewest overhangs win
 ([rule 1](../freecad/PRINT-RULES.md)). Until you add the loads, it judges the shape alone: it leaves out the directions
@@ -55,6 +69,8 @@ Until you do, the check uses the VT350's numbers.
 
 ## Good to know
 
+- **Layers** works like a slicer with classic walls. It leaves out bridges, seams and infill, so slice the part before you print it.
+- The 5 mm a line may hang in air is a first value. No test print has confirmed it yet.
 - The check works on a copy. Your project isn't changed, and changes you haven't saved are checked too.
 - It doesn't write the STL yet. Use [`partchain.sh`](../chain/README.md) for that; it reads the same note.
 - FreeCAD waits while the check runs: a second or two for a small part, longer for a complex one.
