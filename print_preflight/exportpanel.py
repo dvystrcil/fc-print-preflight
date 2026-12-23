@@ -65,7 +65,7 @@ class ExportPanel:
         try: names = keep(self.made, folder(self.doc))
         except OSError as e: self.state.setText(f"The files can't be written: {e}"); return
         self.anyway.hide(); self.note.hide(); self.drop(); size = lambda r: "{:.1f} x {:.1f} x {:.1f} mm as printed".format(*r["measured"]["size"]) if r.get("measured") else ""
-        self.state.setText("\n".join(f"{nf.headline(r)}\n{size(r)}\n{nf.top_words(r)}" for r in self.receipts) + f"\n\nWritten to {os.path.basename(folder(self.doc))}:\n" + "\n".join(names) +
+        self.state.setText("\n".join(f"{nf.headline(r)}\n{size(r)}\n{nf.top_words(r)}" + "".join("\n" + nf.finding(f, False) for f in r["warns"] if f["rule"] == "treatment") for r in self.receipts) + f"\n\nWritten to {os.path.basename(folder(self.doc))}:\n" + "\n".join(names) +
                            ("\n\nThis part didn't pass the check, and its receipt says FAILED." if bad else "\n\nSlice the STL as it lies, and look at the preview.")); self.look()
 
     def drop(self):

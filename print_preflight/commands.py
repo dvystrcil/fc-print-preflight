@@ -5,7 +5,7 @@ from PySide import QtWidgets
 
 from . import where
 
-NAMES = ["PrintPreflight_Sizes", "PrintPreflight_Note", "PrintPreflight_Layers", "PrintPreflight_Check", "PrintPreflight_Export"]
+NAMES = ["PrintPreflight_Sizes", "PrintPreflight_Note", "PrintPreflight_Layers", "PrintPreflight_Check", "PrintPreflight_Apply", "PrintPreflight_Export"]
 
 
 def tell(text): QtWidgets.QMessageBox.information(Gui.getMainWindow(), "Print Preflight", text)
@@ -47,6 +47,14 @@ class Check(_Command):
         return CheckPanel(doc)
 
 
+class Apply(_Command):
+    def GetResources(self): return dict(MenuText="Apply to project", Pixmap=where.icon("apply"), ToolTip="Put the points and print chamfers into the project as features, so a file you share has them")
+
+    def panel(self, doc):
+        from .applypanel import ApplyPanel
+        return ApplyPanel(doc)
+
+
 class Export(_Command):
     def GetResources(self): return dict(MenuText="Prepare and export", Pixmap=where.icon("export"), ToolTip="Add the points and print chamfers, check the part, and write its STL, STEP and receipt")
 
@@ -73,4 +81,4 @@ class Sizes(_Command):
         return SizesPanel(doc)
 
 
-for _n, _c in zip(NAMES, (Sizes, Note, Layers, Check, Export)): Gui.addCommand(_n, _c())
+for _n, _c in zip(NAMES, (Sizes, Note, Layers, Check, Apply, Export)): Gui.addCommand(_n, _c())

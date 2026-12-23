@@ -95,7 +95,7 @@ class NoteForm(unittest.TestCase):
         self.assertEqual(nf.gap("something new")[2], "something new")
 
     def test_every_rule_has_a_plain_name_and_what_to_do(self):
-        for rule in ("bed", "bore", "wall", "air", "layer", "corner", "source", "rebuild", "solid", "mesh"): name, do = nf.RULES[rule]; self.assertNotEqual(name.lower(), "bore"); self.assertTrue(do.endswith("."), rule)
+        for rule in ("bed", "bore", "wall", "air", "layer", "corner", "source", "rebuild", "solid", "mesh", "treatment"): name, do = nf.RULES[rule]; self.assertNotEqual(name.lower(), "bore"); self.assertTrue(do.endswith("."), rule)
         self.assertEqual(nf.finding(dict(rule="wall", text="wall 0.50 thick"), True), "Wall: wall 0.50 thick\n" + nf.RULES["wall"][1]); self.assertNotIn("\n", nf.finding(dict(rule="wall", text="x"), False))
         self.assertEqual(nf.headline(self.receipt()), "Hook: follows the print rules.")
 
@@ -122,6 +122,15 @@ class NoteForm(unittest.TestCase):
         r = dict(note={}, profile=dict(chamfer=c), prepared={}); self.assertEqual(nf.top_words(r), "Top edges: 1 mm chamfer, the printer's size. Less where an edge has no room.")
         r = dict(note=dict(top_chamfer="bed"), profile=dict(chamfer=c), prepared=dict(top_chamfer=dict(choice="bed", size=0.5, smaller=0))); self.assertEqual(nf.top_words(r), "Top edges: 0.5 mm chamfer, the same as the bed side.")
         r["prepared"]["top_chamfer"]["smaller"] = 2; self.assertIn("2 edges have no room for it and got less", nf.top_words(r)); self.assertEqual(nf.top_words(dict(note=None, profile=dict(chamfer=c))), "")
+
+    def test_what_the_project_carries_is_said_in_words(self):
+        c = dict(first_layer=0.5, top=1.0, top_step=0.2); r = dict(note={}, profile=dict(chamfer=c), prepared=dict(off=["Top chamfer"])); self.assertEqual(nf.top_words(r), "Top edges: switched off in the project.")
+        self.assertEqual(nf.top_words(dict(r, prepared=dict(by_hand=["x"]))), "The points and chamfers are the ones in your project.")
+        f = dict(rule="treatment", text="Top chamfer is switched off in the project, so the part doesn't have it"); self.assertIn("Suppressed", nf.finding(f, True)); self.assertNotIn("Apply", nf.finding(f, True)); self.assertIn("Apply to project", nf.finding(dict(f, text="out of date"), True))
+        say = lambda **k: nf.applied(dict(off_names=[], by_hand=[], stale=[], said=[]) | k)
+        self.assertEqual(nf.applied(None), ("not in the project yet.", "Add them to the project", False)); self.assertEqual(say(), ("in the project, and up to date.", "Make them again", False))
+        self.assertEqual(say(stale=["the shape changed"]), ("in the project, but out of date: the shape changed.", "Renew them", False)); self.assertEqual(say(off_names=["Bed chamfer"])[0], "in the project, and up to date. Switched off, and it stays off: Bed chamfer.")
+        text, button, ask = say(by_hand=["Bed chamfer was changed by hand"]); self.assertTrue(ask); self.assertIn("Bed chamfer was changed by hand", text); self.assertIn("lose", text); self.assertEqual(button, "Replace my changes")
 
     def test_a_direction_is_named_by_the_view_cube(self):
         self.assertEqual(nf.up_words((1, 0, 0)), "left side on the bed"); self.assertEqual(nf.up_words((0, 1, 0)), "front on the bed"); self.assertIn("0.71", nf.up_words((0.70711, 0.70711, 0)))

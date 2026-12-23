@@ -1,6 +1,6 @@
 # Print Preflight: a FreeCAD workbench
 
-Five buttons that get a part ready for 3D printing without leaving FreeCAD. They run [the print chain](../chain/README.md) on
+Six buttons that get a part ready for 3D printing without leaving FreeCAD. They run [the print chain](../chain/README.md) on
 your own computer, and need no AI.
 
 Print shops call the check before printing the *preflight*. This is that check for a 3D part.
@@ -11,6 +11,7 @@ Print shops call the check before printing the *preflight*. This is that check f
 | **Print note** | Suggests which way up to print, and draws the layers on the model. You decide. Then you write down the loads and the fits |
 | **Layers** | Cuts the model open at any layer, and draws the printed lines. Lines with nothing under them are red |
 | **Check** | Checks the part against [the print rules](../freecad/PRINT-RULES.md). Each problem is marked on the model |
+| **Apply to project** | Puts the points and chamfers into your project as ordinary Part Design features, for when you share the project itself |
 | **Prepare and export** | Makes the files for your slicer: the STL, the STEP and a receipt. It adds small points and chamfers that help the part print, and checks the part first |
 
 ![Check in the dark and the light theme: a wall that is too thin beside a screw hole, marked in red on the model](docs/check.png)
@@ -65,6 +66,21 @@ To remove it, delete the link.
 The sizes have no unit: write `Printed.WALL4 + 1`, not `+ 1 mm`. If you choose another printer, click **Update the project**, and
 the sketches follow. One undo takes the spreadsheet away again.
 
+**Sharing the project itself:** the files from **Prepare and export** have the points and chamfers, but your project doesn't. If
+others should get them too, click **Apply to project**. It adds *Hole points*, *Bed chamfer* and *Top chamfer* at the end of the body.
+
+![The hook with its points and chamfers as three features in the tree](docs/apply.png)
+
+- They are plain Part Design features. Your file opens, and can be changed, in a FreeCAD without this workbench.
+- One undo takes them all out. The project isn't saved until you save it. Your own features and sketches stay as they are.
+- To switch one off, select it in the tree and set **Suppressed** to true. It stays off, also after a renewal. **Check** and
+  **Prepare and export** follow it, and say that it is off.
+- After a change to the shape, the note or the printer, **Check** says they are out of date. The exported files are right either way.
+  Click **Renew them** to bring the project up to date. The old ones are replaced, never stacked.
+- If you changed or moved one by hand, your version is used, also in the files. **Replace my changes** starts again from fresh ones.
+- An edge that FreeCAD can't chamfer cleanly inside the project stays sharp there, and the panel says how many.
+- A part without a Body has no history to add to. Select the solid, and make a new Body in Part Design first.
+
 **How it suggests a direction:** no load may pull the layers apart, and then the fewest overhangs win
 ([rule 1](../freecad/PRINT-RULES.md)). Until you add the loads, it judges the shape alone: it leaves out the directions
 whose smallest layer is under half of the best one's, because a print splits there first. It can't see which face must
@@ -80,7 +96,7 @@ Until you do, the check uses the VT350's numbers.
 - The 5 mm a line may hang in air is a first value. No test print has confirmed it yet.
 - The check works on a copy. Your project isn't changed, and changes you haven't saved are checked too.
 - **Prepare and export** works on the saved project, so the [receipt](../chain/README.md#the-receipt) names the file you have. With unsaved changes, its button saves
-  the project first. It never adds the points and chamfers to your sketches.
+  the project first. It never changes your features or sketches.
 - A part with something to fix gets no files, unless you click **Write the files anyway**. Its receipt then says `FAILED`.
 - On the same computer it writes the same STL and receipt as [`partchain.sh`](../chain/README.md), which reads the same note. The two
   STEP files hold the same shape, written a little differently.

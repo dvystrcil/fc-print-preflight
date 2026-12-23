@@ -9,7 +9,7 @@ import FreeCAD as App, FreeCADGui as Gui
 from PySide import QtCore, QtWidgets as W
 
 SHOTS = os.environ["WB_SHOTS"]; OUT = open(os.path.join(SHOTS, "result.txt"), "w")
-from print_preflight import where, checkpanel, notepanel, layerspanel, sizespanel, exportpanel
+from print_preflight import where, checkpanel, notepanel, layerspanel, sizespanel, exportpanel, applypanel
 EX = os.path.join(where.ROOT, "platform/chain/example")
 V = App.Vector
 
@@ -51,7 +51,7 @@ class Window(unittest.TestCase):
 
     def test_all_buttons_are_in_the_toolbar(self):
         self.assertIn("PrintPreflight_Check", Gui.listCommands()); bars = [b for b in Gui.getMainWindow().findChildren(W.QToolBar) if b.windowTitle() == "Print Preflight"]
-        self.assertEqual(len([a for a in bars[0].actions() if not a.isSeparator()]), 5)
+        self.assertEqual(len([a for a in bars[0].actions() if not a.isSeparator()]), 6)
 
     def form(self):
         p = notepanel.NotePanel(self.doc); Gui.Control.showDialog(p); spin(40); self.addCleanup(p.done); return p
@@ -83,6 +83,31 @@ class Window(unittest.TestCase):
         p.top.setCurrentIndex(1); spin(5); shot("14-top-edges"); self.assertLessEqual(p.form.minimumSizeHint().width(), 320); p.accept(); spin(); self.assertEqual(where.chain().pn.load(self.note)["top_chamfer"], "bed")
         q = self.form(); self.assertEqual(q.top.currentIndex(), 1); q.reject(); x = self.export(); x.go.click(); spin(); self.assertIn("Top edges: 0.5 mm chamfer, the same as the bed side.", x.state.text()); shot("15-export-top-edges")
         r = where.chain().rc.load(os.path.join(self.t.name, "hook-print", "hook.receipt.json")); self.assertEqual((r["result"], r["prepared"]["top_chamfer"]), ("OK", dict(choice="bed", size=0.5, smaller=0))); x.reject()
+
+    def features(self): return [o.Label for o in self.body.Group if o.isDerivedFrom("PartDesign::Feature")]
+    def noted(self): shutil.copy(os.path.join(EX, "wall-hook.print.json"), self.note)
+    def applying(self): self.open("PrintPreflight_Apply"); return applypanel.ApplyPanel.shown
+
+    def test_apply_puts_the_features_in_the_tree_and_one_undo_takes_them_out(self):
+        self.noted(); raw = open(self.p, "rb").read(); before = self.features(); v = self.body.Shape.Volume; p = self.applying(); self.assertIn("not in the project yet", p.state.text()); self.assertFalse(p.out.isEnabled()); self.assertLessEqual(p.form.minimumSizeHint().width(), 320); n = self.doc.UndoCount
+        p.go.click(); spin(); self.assertEqual(self.features(), before + ["Hole points", "Bed chamfer", "Top chamfer"]); self.assertIn("up to date", p.state.text()); self.assertIn("One undo", p.state.text()); self.assertIn("isn't saved", p.state.text()); self.assertEqual(self.doc.UndoCount, n + 1); self.assertEqual(open(self.p, "rb").read(), raw)
+        self.assertEqual([o.Label for o in self.body.Group if o.ViewObject.Visibility], ["Top chamfer"]); Gui.Selection.clearSelection(); Gui.activeDocument().activeView().viewIsometric(); [i.setExpanded(True) for t in Gui.getMainWindow().findChildren(W.QTreeWidget) for i in t.findItems("Hook", QtCore.Qt.MatchExactly | QtCore.Qt.MatchRecursive)]; spin(); shot("16-applied")
+        p.reject(); spin(); Gui.runCommand("Std_Undo"); spin(); self.assertEqual(self.features(), before); self.assertAlmostEqual(self.body.Shape.Volume, v, 6); self.assertTrue(self.body.Tip.ViewObject.Visibility); self.assertTrue(Gui.isCommandActive("PrintPreflight_Check"))
+
+    def test_apply_keeps_a_hand_edit_until_the_button_that_says_so(self):
+        self.noted(); p = self.applying(); p.go.click(); spin(); p.reject(); c = self.body.Tip; c.Size = 0.8; self.doc.recompute(); p = self.applying(); self.assertIn("Top chamfer was changed by hand", p.state.text()); self.assertEqual(p.go.text(), "Replace my changes"); shot("17-by-hand")
+        p.go.click(); spin(); self.assertEqual(self.body.Tip.Size.Value, 1.0); self.body.Tip.Size = 0.6; self.doc.recompute(); p.go.click(); spin(); self.assertEqual(self.body.Tip.Size.Value, 0.6); self.assertEqual(p.go.text(), "Replace my changes")      # changed while the form was open: it asks first
+        p.out.click(); spin(); self.assertEqual(self.features()[-1], "Screw_holes"); self.assertIn("not in the project yet", p.state.text()); p.reject()
+
+    def test_apply_needs_a_direction_and_a_body(self):
+        p = self.applying(); self.assertIn("which way up", p.state.text()); self.assertFalse(p.go.isEnabled()); self.assertTrue(p.note.isVisible()); p.reject(); d = App.newDocument("s"); s = d.addObject("Part::Feature", "Solid"); s.Shape = self.body.Shape; d.recompute(); q = os.path.join(self.t.name, "s.FCStd"); d.saveAs(q)
+        shutil.copy(self.note if os.path.exists(self.note) else os.path.join(EX, "wall-hook.print.json"), q[:-6] + ".print.json"); spin(); self.open("PrintPreflight_Apply"); p = applypanel.ApplyPanel.shown; self.assertIn("without a Body", p.state.text()); self.assertFalse(p.go.isEnabled()); p.reject(); App.closeDocument(d.Name); App.setActiveDocument(self.doc.Name)
+
+    def test_the_other_buttons_work_from_the_shape_without_them(self):
+        self.noted(); l = layerspanel.LayersPanel(self.doc); Gui.Control.showDialog(l); spin(); a = [l.s.air(k) for k in (0, 40)]; w = l.s.count; l.reject(); f = self.form(); ups = [round(m["weakest"], 6) for m in f.found]; f.reject(); p = self.applying(); p.go.click(); spin(); p.reject()
+        l = layerspanel.LayersPanel(self.doc); Gui.Control.showDialog(l); spin(); self.assertEqual(l.s.count, w); self.assertEqual([round(sum(x.length for x in l.s.air(k)), 6) for k in (0, 40)], [round(sum(x.length for x in y), 6) for y in a]); l.reject(); f = self.form(); self.assertEqual([round(m["weakest"], 6) for m in f.found], ups); f.reject(); self.assertEqual(App.ActiveDocument.Name, self.doc.Name)
+        next(o for o in self.body.Group if o.Label == "Top chamfer").Suppressed = True; self.doc.recompute(); c = checkpanel.CheckPanel(self.doc); Gui.Control.showDialog(c); spin(); self.assertIn("Top chamfer is switched off", "\n".join(c.list.item(i).text() for i in range(c.list.count()))); shot("18-check-off"); c.reject()
+        x = self.export(); x.go.click(); spin(); self.assertIn("Top chamfer is switched off", x.state.text()); self.assertIn("Top edges: switched off in the project.", x.state.text()); x.reject()
 
     def test_it_fits_a_narrow_panel(self):
         p = self.form(); p.loads.add(("a", "0, 1, 0", "")); p.fits.add(("b", "0.5", "c")); spin(); self.assertLessEqual(p.form.minimumSizeHint().width(), 320)

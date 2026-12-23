@@ -103,7 +103,7 @@ class NotePanel:
         import printnote
         self.busy = True; self.old = printnote.load(self.path()) if os.path.isfile(self.path()) else {}; f = nf.form(self.old); self.auto_why = ""
         self.top.setCurrentIndex([k for k, _ in self.tops].index(f["top"])); self.up.setText(f["up"]); self.why.setText(f["why_up"]); self.loads.fill(f["loads"]); self.fits.fill(f["fits"]); self.loads_none.setText(f["loads_none"]); self.fits_none.setText(f["fits_none"])
-        self.tris = where.orient().triangles(self.parts[self.shown][0].Shape); self.found = where.orient().rank(self.tris, **self.how()); self.drawn = None; self.busy = False
+        o = self.parts[self.shown][0]; own = where.chain().tr.look(o, self.old, self.profile); self.tris = where.orient().triangles(own["shape"] if own else o.Shape); self.found = where.orient().rank(self.tris, **self.how()); self.drawn = None; self.busy = False
         if not f["up"] and self.found: self.set_up(self.found[0]["up"])
         else: self.changed()
 

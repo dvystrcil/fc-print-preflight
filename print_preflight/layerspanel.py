@@ -42,14 +42,14 @@ class LayersPanel:
 
     def slice(self, i):
         ch = where.chain(); import layers
-        sh, note = self.parts[i][0].Shape.copy(), self.note(i); up = ch.pn._vec(note.get("up")); said = "from the print note"
+        note = self.note(i); own = ch.tr.look(self.parts[i][0], note, self.profile); sh = own["shape"] if own else self.parts[i][0].Shape.copy(); up = ch.pn._vec(note.get("up")); said = "from the print note"
         if len(sh.Solids) != 1: raise ValueError(f"the part must be one solid, and it is {len(sh.Solids)}")
         if up is None:
             o = where.orient(); found = o.rank(o.triangles(sh), overhang_deg=float(self.profile["teardrop"]["overhang_deg"]), bed=self.profile.get("bed_mm"))
             if not found: raise ValueError("no print direction. Use the Print note button first")
             up = found[0]["up"]; said = "suggested: there is no print note yet"
         self.up = tuple(up)
-        try: new, _ = ch.prepare(sh.Solids[0], App.Vector(*self.up), note, self.profile)
+        try: new = sh.Solids[0] if own and own["by_hand"] else ch.prepare(sh.Solids[0], App.Vector(*self.up), note, self.profile, own and own["off"])[0]
         finally: App.setActiveDocument(self.doc.Name)          # the chamfers are cut in a project of their own, which closes after: without this no button works
         self.s = layers.Sliced(new, self.up, self.profile); self.bore = layers._in_a_bore(new, self.s); self.way.setText(f"{nf.up_words(self.up)[0].upper()}{nf.up_words(self.up)[1:]} ({said}).")
 
