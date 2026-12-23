@@ -6,9 +6,8 @@
 import os, sys, tempfile, traceback, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.path.join(os.environ["VT350_REPO"], "platform/freecad-workbench/tests")
-sys.path[:0] = [os.path.join(HERE, ".."), os.path.join(HERE, "../../freecad")]
+sys.path.insert(0, os.path.join(HERE, ".."))
 import FreeCAD, Mesh, Part
-import paramdoc as pd
 from print_preflight import printer
 from print_preflight.chain import partchain as ch, receipt as rc
 
@@ -18,17 +17,11 @@ NOTE = {"up": [0, 0, 1], "why_up": "a test", "loads": "none: a test", "fits": "n
 
 
 def bracket(path, wall=6.0, second=False, broken=False):
-    """an L bracket, 20 wide along X, with one bore through its wall along Y; no chamfers, no teardrops"""
-    doc = FreeCAD.newDocument("t"); P = pd.params(doc, {"WIDE": 20.0, "FOOT": 30.0, "TALL": 30.0, "THICK": wall})
-    for n in range(2 if second else 1):
-        b = doc.addObject("PartDesign::Body", "Bracket" if not n else "Other")
-        sk = pd.outline(b, f"Profile{n}", pd.frame(V(0, 0, 0), (0, 1, 0), (0, 0, 1)),
-                        [((0, 0), None), ((P.FOOT, 0), None), ((P.FOOT, P.THICK), None), ((P.THICK, P.THICK), 2.0), ((P.THICK, P.TALL), None), ((0, P.TALL), None)])
-        pd.pad(b, sk, P.WIDE)
-        pd.pocket(b, pd.circles(b, f"Bore{n}", pd.frame(V(0, 0, 0), (-1, 0, 0), (0, 0, 1)), [(-10.0, 20.0)], 2.75))
-    doc.recompute()
-    if broken: P.set("THICK", 40.0)                  # thicker than the bracket: the outline crosses itself
-    doc.saveAs(path); FreeCAD.closeDocument(doc.Name); return path
+    """bracket.FCStd, saved as path: an L, 20 wide along X, with one bore through its wall along Y; no chamfers, no teardrops"""
+    doc = FreeCAD.openDocument(os.path.join(HERE, "bracket.FCStd")); sheet = doc.getObject("Params")
+    if second: doc.copyObject(doc.getObject("Bracket"), True).Label = "Other"
+    if wall != 6.0 or broken: sheet.set("THICK", "40" if broken else str(wall))      # 40 is thicker than the bracket: the outline crosses itself
+    doc.recompute(); doc.saveAs(path); FreeCAD.closeDocument(doc.Name); return path
 
 
 class Chain(unittest.TestCase):

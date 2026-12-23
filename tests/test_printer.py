@@ -6,7 +6,6 @@ import json, os, subprocess, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, ".."))
 from print_preflight import printer as pr
 
-VT350 = os.path.join(HERE, "../../../cad/data/print-profile.json")
 def text(**k): return dict({q.key: q.start for q in pr.QUESTIONS}, **k)
 
 
@@ -41,10 +40,6 @@ class Printer(unittest.TestCase):
         new = pr.profile(dict(pr.answers(old), bed_x="300"), old); self.assertEqual(new, dict(old, bed_mm=[300.0, 220.0]))
         thick = pr.profile(dict(pr.answers(old), layer_height="0.28"), old); self.assertEqual((thick["wall"]["min_lines"], thick["filament"], thick["teardrop"]["apex"], thick["chamfer"]["top"]), (3, "PETG", 0.28, 1.12))
         self.assertEqual(old["layer_height"], 0.2)
-
-    def test_the_vt350s_own_file_comes_through_unchanged(self):
-        if not os.path.isfile(VT350): self.skipTest("a copy outside vt350")
-        old = json.load(open(VT350)); self.assertEqual(pr.problems(pr.answers(old)), {}); self.assertEqual(pr.profile(pr.answers(old), old), old)
 
     def test_a_file_that_is_no_profile_is_refused_in_words(self):
         with tempfile.TemporaryDirectory() as d:

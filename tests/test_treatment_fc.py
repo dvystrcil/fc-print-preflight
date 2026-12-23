@@ -6,7 +6,7 @@
 import json, os, shutil, sys, tempfile, traceback, unittest, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.path.join(os.environ["VT350_REPO"], "platform/freecad-workbench/tests")
-sys.path[:0] = [os.path.join(HERE, ".."), os.path.join(HERE, "../../freecad")]
+sys.path.insert(0, os.path.join(HERE, ".."))
 import FreeCAD, Part
 from print_preflight import printer
 from print_preflight.chain import partchain as ch, receipt as rc, treatment as tr

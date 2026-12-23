@@ -11,6 +11,7 @@ OLD = os.path.join(WB, "../freecad")                               # vt350's own
 SHARED = ("floating", "meshcheck", "printchamfer", "printnote", "teardrop")
 KNOWN = {"FreeCAD", "FreeCADGui", "Mesh", "MeshPart", "Part", "Sketcher", "PySide", "pivy", "numpy", "shapely"}      # what FreeCAD brings
 
+ALLOWED = {"print_preflight/where.py": "the owner's printer: the profile of the vt350 checkout the folder is linked from. A copy hasn't got it, and asks"}
 
 def code(): return sorted(glob.glob(PACK + "/**/*.py", recursive=True)) + [os.path.join(WB, "InitGui.py")]
 def rel(p): return os.path.relpath(p, WB)
@@ -29,6 +30,23 @@ class Standalone(unittest.TestCase):
     def test_it_imports_only_itself_and_what_freecad_brings(self):
         ok = KNOWN | set(sys.stdlib_module_names) | {"print_preflight"}
         for p in code(): self.assertEqual([m for level, m in imports(p) if not level and m not in ok], [], rel(p))
+
+    def test_nothing_in_the_folder_reaches_outside_it(self):
+        """the tests, the example and the scripts too, not only the buttons: a plain copy must be able to run and change all of it.
+        A module nobody brings, or a path with ../ that leads out, fails here. ALLOWED says what may, and why.
+        It reads the text, so a path built in another way (dirname of dirname) gets past it: running the tests from a plain copy is the full proof"""
+        mine = {os.path.basename(p)[:-3] for p in glob.glob(WB + "/tests/*.py")}; ok = KNOWN | set(sys.stdlib_module_names) | {"print_preflight"} | mine; bad, used = [], set()
+        for d, ds, fs in os.walk(WB):
+            for n in fs:
+                p = os.path.join(d, n)
+                if not n.endswith((".py", ".sh")) or n == os.path.basename(__file__): continue      # this file looks at vt350's links; a copy skips that
+                if n.endswith(".py"): bad += [f"{rel(p)}: imports {m}" for level, m in imports(p) if not level and m not in ok]
+                with open(p, encoding="utf-8") as f: text = re.sub(r"""["'],\s*["']""", "/", f.read())      # join("..", "..", "x") reads as ../../x
+                for out in re.findall(r"(?:\.\./)+[\w./-]*", text):
+                    if os.path.realpath(os.path.join(d, out)).startswith(os.path.realpath(WB)): continue
+                    if rel(p) in ALLOWED: used.add(rel(p))
+                    else: bad.append(f"{rel(p)}: {out}")
+        self.assertEqual(bad, []); self.assertEqual(used, set(ALLOWED), "an exception nobody needs any more")
 
     def test_nothing_goes_on_the_shared_import_path(self):
         """another addon may have a module called layers too"""
