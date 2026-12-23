@@ -1,6 +1,6 @@
 # Print Preflight: a FreeCAD workbench
 
-Six buttons that get a part ready for 3D printing without leaving FreeCAD. They run [the print chain](../chain/README.md) on
+Six buttons that get a part ready for 3D printing without leaving FreeCAD. They run [the print chain](https://github.com/dvystrcil/vt350/blob/main/platform/chain/README.md) on
 your own computer, and need no AI.
 
 Print shops call the check before printing the *preflight*. This is that check for a 3D part.
@@ -10,7 +10,7 @@ Print shops call the check before printing the *preflight*. This is that check f
 | **Printed sizes** | Adds this printer's own sizes to your project: a layer, a line, and walls of 2, 3, 4 and 6 whole lines. Your sketches can use them |
 | **Print note** | Suggests which way up to print, and draws the layers on the model. You decide. Then you write down the loads and the fits |
 | **Layers** | Cuts the model open at any layer, and draws the printed lines. Lines with nothing under them are red |
-| **Check** | Checks the part against [the print rules](../freecad/PRINT-RULES.md). Each problem is marked on the model |
+| **Check** | Checks the part against [the print rules](https://github.com/dvystrcil/vt350/blob/main/platform/freecad/PRINT-RULES.md). Each problem is marked on the model |
 | **Apply to project** | Puts the points and chamfers into your project as ordinary Part Design features, for when you share the project itself |
 | **Prepare and export** | Makes the files for your slicer: the STL, the STEP and a receipt. It adds small points and chamfers that help the part print, and checks the part first |
 
@@ -18,22 +18,29 @@ Print shops call the check before printing the *preflight*. This is that check f
 
 ## Install
 
-You need FreeCAD 26.3 and a checkout of this repository.
-
-**Caution:** link the folder, don't copy it. The buttons run the chain from the checkout the folder is in.
+You need FreeCAD 26.3. Everything else is in this folder.
 
 1. In FreeCAD, open the Python console (View → Panels → Python console).
 2. Type `App.getUserAppDataDir()`. It prints your FreeCAD data folder.
 3. Close FreeCAD.
-4. Make the link, with your own two paths:
+4. Copy this folder (`platform/freecad-workbench`) to `Mod/PrintPreflight` in your FreeCAD data folder. Make the `Mod` folder if it isn't there.
+5. Download [`print-profile.json`](https://github.com/dvystrcil/vt350/blob/main/cad/data/print-profile.json), and change it to your printer's numbers.
+6. Start FreeCAD from a terminal, so that it knows your printer:
 
    ```bash
-   ln -s /path/to/vt350/platform/freecad-workbench "/path/to/FreeCAD data folder/Mod/PrintPreflight"
+   PRINT_PROFILE=/path/to/print-profile.json /path/to/FreeCAD.AppImage
    ```
 
-5. Start FreeCAD, and choose **Print Preflight** in the workbench list.
+7. Choose **Print Preflight** in the workbench list.
 
-To remove it, delete the link.
+To remove it, delete `Mod/PrintPreflight`.
+
+**From a checkout of the VT350's repository:** make `Mod/PrintPreflight` a link to `platform/freecad-workbench`. The workbench then
+follows the checkout, and uses the VT350's numbers when you choose no others.
+
+**What was tried:** Linux with FreeCAD 26.3 (the AppImage). A copy in an empty FreeCAD user folder ran the note, the check, the export
+and Apply to project ([`tests/test_copy.sh`](tests/test_copy.sh)). **Not tried:** Windows, macOS, other FreeCAD versions, and FreeCAD
+from a package manager, Flatpak or Snap.
 
 ## Use it
 
@@ -82,23 +89,27 @@ others should get them too, click **Apply to project**. It adds *Hole points*, *
 - A part without a Body has no history to add to. Select the solid, and make a new Body in Part Design first.
 
 **How it suggests a direction:** no load may pull the layers apart, and then the fewest overhangs win
-([rule 1](../freecad/PRINT-RULES.md)). Until you add the loads, it judges the shape alone: it leaves out the directions
+([rule 1](https://github.com/dvystrcil/vt350/blob/main/platform/freecad/PRINT-RULES.md)). Until you add the loads, it judges the shape alone: it leaves out the directions
 whose smallest layer is under half of the best one's, because a print splits there first. It can't see which face must
 look good, or which fit matters. Before any loads are given, its first choice matched the way 26 of 33 parts in this
 repository are printed, and one of its first three matched 31.
 
-**Your own printer:** click **Printer...** and choose your copy of [`print-profile.json`](../../cad/data/print-profile.json).
-Until you do, the check uses the VT350's numbers.
+**Your own printer:** click **Printer...** and choose your copy of [`print-profile.json`](https://github.com/dvystrcil/vt350/blob/main/cad/data/print-profile.json).
+It is remembered.
+
+## Without the window
+
+`partchain.sh` sends a project through the same chain from a terminal, and `printcheck.sh` checks a finished STEP. Set
+`FREECAD_APPIMAGE` to your FreeCAD, and `PRINT_PROFILE` to your printer's numbers. `partchain.sh --help` says the rest.
 
 ## Good to know
 
 - **Layers** works like a slicer with classic walls. It leaves out bridges, seams and infill, so slice the part before you print it.
 - The 5 mm a line may hang in air is a first value. No test print has confirmed it yet.
 - The check works on a copy. Your project isn't changed, and changes you haven't saved are checked too.
-- **Prepare and export** works on the saved project, so the [receipt](../chain/README.md#the-receipt) names the file you have. With unsaved changes, its button saves
+- **Prepare and export** works on the saved project, so the [receipt](https://github.com/dvystrcil/vt350/blob/main/platform/chain/README.md#the-receipt) names the file you have. With unsaved changes, its button saves
   the project first. It never changes your features or sketches.
 - A part with something to fix gets no files, unless you click **Write the files anyway**. Its receipt then says `FAILED`.
-- On the same computer it writes the same STL and receipt as [`partchain.sh`](../chain/README.md), which reads the same note. The two
+- On the same computer it writes the same STL and receipt as [`partchain.sh`](partchain.sh), which reads the same note. The two
   STEP files hold the same shape, written a little differently.
 - FreeCAD waits while the check runs: a second or two for a small part, longer for a complex one.
-- Tested on Linux with FreeCAD 26.3. Windows and macOS haven't been tried.

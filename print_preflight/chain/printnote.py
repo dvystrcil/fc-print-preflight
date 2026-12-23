@@ -1,0 +1,106 @@
+# printnote: what a part's designer must write down before it is printed, and the arithmetic of printed walls.
+# Plain python3, no FreeCAD. printcheck.py reads the note beside the part (<part>.print.json) and checks the geometry
+# against it; the rules in words are in PRINT-RULES.md.
+#
+#   {"up": [0, 0, 1],                          the print direction, in the part file's own axes
+#    "why_up": "...",                          why it is printed that way up
+#    "loads": [{"what": "...", "stretch": [x, y, z], "accepted": "..."}],
+#                                              stretch: the direction the load stretches the plastic. Layers are weakest
+#                                              pulled apart, so a stretch near `up` fails unless `accepted` says why it holds
+#    "fits": [{"what": "...", "clearance": 0.2, "why": "..."}],      mm, total (negative: a press fit)
+#    "top_chamfer": "bed",                     the edges that face up: "bed" gives them the bed side's size, "printer" (or no
+#                                              such line) the printer's own
+#    "exceptions": [{"rule": "bed|bore|wall|air|layer", "at": [x, y, z], "why": "...", "within": 1.0}]}
+# loads and fits may be a sentence instead of a list when there are none ("none: a cover, nothing pushes on it").
+import json, math
+
+RULES = ("bed", "bore", "wall", "air", "layer")
+TOPS = ("printer", "bed")
+ACROSS_DEG = 45.0          # a stretch closer than this to `up` pulls the layers apart more than it runs along them
+
+
+def load(path):
+    with open(path) as f: return json.load(f)
+
+
+def _vec(v):
+    """the unit vector, or None when v isn't a direction"""
+    try: x = [float(c) for c in v]
+    except (TypeError, ValueError): return None
+    n = math.sqrt(sum(c * c for c in x))
+    return [c / n for c in x] if len(x) == 3 and math.isfinite(n) and n > 1e-9 else None
+
+
+def _said(v): return isinstance(v, str) and bool(v.strip())
+
+
+def _rows(note, key, out):
+    """the list under key; a sentence stands for "none, because"; anything else is a problem"""
+    v = note.get(key)
+    if _said(v): return []
+    if isinstance(v, list) and v and all(isinstance(r, dict) for r in v): return v
+    out.append(f"{key}: list them, or write a sentence that says why there are none")
+    return []
+
+
+def problems(note):
+    """[] when the note is complete and no load pulls the layers apart unanswered, else one line per problem"""
+    out = []
+    up = _vec(note.get("up"))
+    if up is None: out.append("up: the print direction is missing ([x, y, z], not all 0)")
+    if not _said(note.get("why_up")): out.append("why_up: say why it is printed that way up")
+    for r in _rows(note, "loads", out):
+        name = r.get("what") if _said(r.get("what")) else "a load"
+        s = _vec(r.get("stretch"))
+        if not _said(r.get("what")): out.append("loads: a load has no `what`")
+        if s is None: out.append(f"loads: {name}: `stretch` is missing: the direction it stretches the plastic"); continue
+        if up is None: continue
+        deg = math.degrees(math.acos(min(1.0, abs(sum(a * b for a, b in zip(s, up))))))
+        if deg < ACROSS_DEG and not _said(r.get("accepted")):
+            out.append(f"loads: {name}: pulls across the layers ({deg:.0f} deg from the print direction): turn the part, or say in `accepted` why it holds")
+    for r in _rows(note, "fits", out):
+        name = r.get("what") if _said(r.get("what")) else "a fit"
+        if not _said(r.get("what")): out.append("fits: a fit has no `what`")
+        if isinstance(r.get("clearance"), bool) or not isinstance(r.get("clearance"), (int, float)): out.append(f"fits: {name}: `clearance` is missing (mm)")
+        if not _said(r.get("why")): out.append(f"fits: {name}: `why` is missing")
+    if note.get("top_chamfer", TOPS[0]) not in TOPS: out.append(f"top_chamfer: must be one of {', '.join(TOPS)}, not {note['top_chamfer']!r}")
+    for r in note.get("exceptions", []):
+        if r.get("rule") not in RULES: out.append(f"exceptions: rule must be one of {', '.join(RULES)}, not {r.get('rule')!r}")
+        try: ok = len([float(c) for c in r["at"]]) == 3
+        except (KeyError, TypeError, ValueError): ok = False
+        if not ok: out.append("exceptions: `at` is missing ([x, y, z], the place the check printed)")
+        if not _said(r.get("why")): out.append("exceptions: `why` is missing")
+    return out
+
+
+def top_chamfer(note, profile):
+    """(the choice, mm) for the edges that face up. A choice it doesn't know counts as the printer's; problems() names it"""
+    c = profile["chamfer"]; return ("bed", float(c["first_layer"])) if note.get("top_chamfer") == "bed" else ("printer", float(c["top"]))
+
+
+def excepted(note, rule, at):
+    """True when the note excuses this rule at this place (within `within` mm, 1.0 if not given)"""
+    return any(r.get("rule") == rule and math.dist(r["at"], at) <= float(r.get("within", 1.0)) for r in note.get("exceptions", []))
+
+
+def lines_width(n, line_outer, line_inner, layer_height):
+    """the width of n lines side by side: outer lines on both sides, inner ones between. The slicer lets neighbours
+    overlap (it spaces a line by its width less height x (1 - pi/4)), so n lines are a little under n widths"""
+    if n < 1: return 0.0
+    if n == 1: return line_outer
+    lap = layer_height * (1 - math.pi / 4)
+    return 2 * line_outer - lap + (n - 2) * (line_inner - lap)
+
+
+def wall_profile(profile):
+    """{min_wall, min_floor} in mm from a printer's print profile"""
+    w = profile["wall"]; h = float(profile["layer_height"])
+    return dict(min_wall=lines_width(int(w["min_lines"]), float(w["line_outer"]), float(w["line_inner"]), h),
+                min_floor=int(w["min_floor_layers"]) * h)
+
+
+def sizes(profile):
+    """{name: mm}: the printer's own sizes, for a sketch to use: a layer, a line, and walls of whole lines"""
+    w, h = profile["wall"], float(profile["layer_height"]); o, i = float(w["line_outer"]), float(w["line_inner"])
+    up = lambda v: math.ceil(v * 100 - 1e-6) / 100              # never under: a hair too thin and the slicer drops a line
+    return {"LAYER": h, "LINE_OUT": o, "LINE_IN": i, **{f"WALL{n}": up(lines_width(n, o, i, h)) for n in (2, 3, 4, 6)}}

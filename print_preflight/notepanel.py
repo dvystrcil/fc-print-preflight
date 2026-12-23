@@ -100,7 +100,7 @@ class NotePanel:
     def path(self, i=None): return nf.note_path(self.doc.FileName, self.parts[self.shown if i is None else i][0].Label, len(self.parts) == 1)
 
     def load(self):
-        import printnote
+        printnote = where.chain().pn
         self.busy = True; self.old = printnote.load(self.path()) if os.path.isfile(self.path()) else {}; f = nf.form(self.old); self.auto_why = ""
         self.top.setCurrentIndex([k for k, _ in self.tops].index(f["top"])); self.up.setText(f["up"]); self.why.setText(f["why_up"]); self.loads.fill(f["loads"]); self.fits.fill(f["fits"]); self.loads_none.setText(f["loads_none"]); self.fits_none.setText(f["fits_none"])
         o = self.parts[self.shown][0]; own = where.chain().tr.look(o, self.old, self.profile); self.tris = where.orient().triangles(own["shape"] if own else o.Shape); self.found = where.orient().rank(self.tris, **self.how()); self.drawn = None; self.busy = False
@@ -132,7 +132,7 @@ class NotePanel:
 
     def changed(self):
         if self.busy: return
-        import printnote
+        printnote = where.chain().pn
         self.busy = True; o = where.orient(); up = printnote._vec(nf._vector(self.up.text()) or ()); loads = self.stretches()
         self.found = o.order([dict(m, across=o.crossing(loads, m["up"])) for m in self.found]); same = lambda a, b: sum(x * y for x, y in zip(a, b)) > 0.9999
         at = next((i for i, m in enumerate(self.found) if up and same(m["up"], up)), None)

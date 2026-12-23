@@ -1,6 +1,7 @@
 # The workbench in a real FreeCAD window, driven as a person would. Needs FreeCAD and Xvfb; not in CI. Uses its own empty
 # FreeCAD settings (FREECAD_USER_HOME), never yours:
 #
+# From a checkout (test_copy.sh runs it in a plain copy instead):
 #   D=$(mktemp -d); FREECAD_USER_HOME=$D WB_SHOTS=$D xvfb-run -a -s "-screen 0 1312x860x24" $APP -M $PWD/platform/freecad-workbench \
 #       $PWD/platform/freecad-workbench/tests/test_workbench_gui.py        # result in $D/result.txt, screenshots beside it. Clicks need libXtst
 import ctypes, hashlib, os, shutil, sys, tempfile, time, traceback, unittest
@@ -10,7 +11,7 @@ from PySide import QtCore, QtWidgets as W
 
 SHOTS = os.environ["WB_SHOTS"]; OUT = open(os.path.join(SHOTS, "result.txt"), "w")
 from print_preflight import where, checkpanel, notepanel, layerspanel, sizespanel, exportpanel, applypanel
-EX = os.path.join(where.ROOT, "platform/chain/example")
+EX = os.path.join(os.path.dirname(where.HERE), "example")
 V = App.Vector
 
 
@@ -52,6 +53,12 @@ class Window(unittest.TestCase):
     def test_all_buttons_are_in_the_toolbar(self):
         self.assertIn("PrintPreflight_Check", Gui.listCommands()); bars = [b for b in Gui.getMainWindow().findChildren(W.QToolBar) if b.windowTitle() == "Print Preflight"]
         self.assertEqual(len([a for a in bars[0].actions() if not a.isSeparator()]), 6)
+
+    def test_all_code_comes_from_the_copy(self):
+        """test_copy.sh: with WB_COPY, nothing may be loaded from a checkout"""
+        if not os.environ.get("WB_COPY"): return
+        where.chain(); where.orient(); home = os.path.realpath(os.environ["WB_COPY"]) + os.sep; got = {n: os.path.realpath(m.__file__) for n, m in list(sys.modules.items()) if n.split(".")[0] == "print_preflight" and getattr(m, "__file__", None)}
+        self.assertGreater(len(got), 15); self.assertEqual({n: f for n, f in got.items() if not f.startswith(home)}, {}); self.assertFalse(os.path.exists(where.CHECKOUT)); self.assertEqual(where.profile(), os.environ["PRINT_PROFILE"])
 
     def form(self):
         p = notepanel.NotePanel(self.doc); Gui.Control.showDialog(p); spin(40); self.addCleanup(p.done); return p
@@ -192,7 +199,7 @@ class Window(unittest.TestCase):
 
     def test_next_goes_to_the_layer_that_hangs(self):
         with open(self.note, "w") as f: f.write('{"up": [0, 1, 0]}')
-        p = self.layers(); want = where.chain(); import layers; got = layers.check(want.prepare(self.body.Shape.copy().Solids[0], V(0, 1, 0), {}, p.profile)[0], (0, 1, 0), p.profile); hang = [f for f in got if f["rule"] == "air"]
+        p = self.layers(); want = where.chain(); layers = want.layers; got = layers.check(want.prepare(self.body.Shape.copy().Solids[0], V(0, 1, 0), {}, p.profile)[0], (0, 1, 0), p.profile); hang = [f for f in got if f["rule"] == "air"]
         p.go_next(); spin(); print("hangs:", [f["text"] for f in hang], "|", p.words.text().replace("\n", " "), file=OUT); (self.assertIn("build the part up", p.words.text()) if hang else self.assertIn("No layer has", p.words.text())); shot("7-hangs")
 
     def test_the_printed_sizes_drive_a_sketch(self):

@@ -10,11 +10,11 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [os.path.join(HERE, ".."), os.path.join(HERE, "../../freecad")]
-import printnote as pn
+sys.path[:0] = [os.path.join(HERE, "..")]
+from print_preflight.chain import printnote as pn
 from print_preflight import noteform as nf
 
-EXAMPLE = os.path.join(HERE, "../../chain/example/wall-hook.print.json")
+EXAMPLE = os.path.join(HERE, "../example/wall-hook.print.json")
 
 
 class NoteForm(unittest.TestCase):
@@ -108,7 +108,7 @@ class NoteForm(unittest.TestCase):
 
     def test_the_words_match_what_the_checks_really_write(self):
         """the texts above, against the code that writes them: a new wording there must not quietly bring the jargon back"""
-        code = "".join(open(os.path.join(HERE, "../../freecad", f)).read() for f in ("printcheck.py", "layers.py"))
+        code = "".join(open(os.path.join(HERE, "../print_preflight/chain", f)).read() for f in ("printcheck.py", "layers.py"))
         for part in ("thick, the profile's least is", "of filler. Whole lines are", ": its top bridges and has no point"): self.assertIn(part, code)
 
     def test_the_top_edges_are_a_choice_and_an_old_note_stays_as_it_is(self):

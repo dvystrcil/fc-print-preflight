@@ -1,0 +1,85 @@
+{
+ "project": "wall-hook.FCStd",
+ "project_sha256": "a9169ccdabec79dc459aa2b34c63d3592d0daa6198d351522cfdfd4365581326",
+ "version": 1,
+ "part": "Hook",
+ "note": {
+  "up": [
+   1,
+   0,
+   0
+  ],
+  "why_up": "Lies on its side, so the whole hook shape is drawn in every layer and the arm bends along the layers.",
+  "loads": [
+   {
+    "what": "a bag hangs on the arm and bends it down",
+    "stretch": [
+     0,
+     1,
+     0
+    ]
+   },
+   {
+    "what": "the arm levers the back plate off the wall",
+    "stretch": [
+     0,
+     0,
+     1
+    ]
+   }
+  ],
+  "fits": [
+   {
+    "what": "M4 screw through the back plate",
+    "clearance": 0.5,
+    "why": "slides in; the head holds the hook"
+   }
+  ],
+  "exceptions": []
+ },
+ "profile": {
+  "layer_height": 0.2,
+  "chamfer": {
+   "first_layer": 0.5,
+   "top": 1.0,
+   "top_step": 0.2
+  },
+  "teardrop": {
+   "flank_deg": 50,
+   "apex": 0.2,
+   "overhang_deg": 45
+  },
+  "wall": {
+   "line_outer": 0.42,
+   "line_inner": 0.45,
+   "loops": 3,
+   "min_lines": 2,
+   "min_floor_layers": 3
+  },
+  "air": {
+   "max_strand": 5.0
+  }
+ },
+ "freecad": "26.3.0",
+ "fails": [],
+ "warns": [],
+ "result": "OK",
+ "drawn_volume": 7742.954,
+ "prepared": {
+  "points": 2,
+  "bed_chamfers": 8,
+  "top_chamfers": 8,
+  "left_sharp": 0,
+  "chamfers_refused": 0
+ },
+ "measured": {
+  "volume": 7634.763,
+  "area": 3718.684,
+  "size": [
+   50.0,
+   30.0,
+   16.0
+  ]
+ },
+ "stl_sha256": "e56e8654951d025dd29a39c4410ab2b8021861a554fe9692b20e46486a24c1a4"
+}

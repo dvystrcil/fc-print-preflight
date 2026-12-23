@@ -41,7 +41,7 @@ class LayersPanel:
         self.show(self.slider.value() - 1); self.face_it()
 
     def slice(self, i):
-        ch = where.chain(); import layers
+        ch = where.chain(); layers = ch.layers
         note = self.note(i); own = ch.tr.look(self.parts[i][0], note, self.profile); sh = own["shape"] if own else self.parts[i][0].Shape.copy(); up = ch.pn._vec(note.get("up")); said = "from the print note"
         if len(sh.Solids) != 1: raise ValueError(f"the part must be one solid, and it is {len(sh.Solids)}")
         if up is None:

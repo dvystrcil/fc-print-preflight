@@ -1,0 +1,100 @@
+# Tests for partchain.py (a FreeCAD project through the print chain, vt350#450). Needs FreeCAD:
+#
+#   $APP freecadcmd $PWD/platform/freecad-workbench/tests/test_partchain_fc.py     # prints "Ran N tests" + "OK"/"FAILED", exit 0/1
+#
+# Not in CI (no FreeCAD there); receipt.py and print-rules.py are.
+import os, sys, tempfile, traceback, unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.path.join(os.environ["VT350_REPO"], "platform/freecad-workbench/tests")
+sys.path[:0] = [os.path.join(HERE, ".."), os.path.join(HERE, "../../freecad")]
+import FreeCAD, Mesh, Part
+import paramdoc as pd
+from print_preflight.chain import partchain as ch, receipt as rc
+
+V = FreeCAD.Vector
+PROFILE = rc.load(os.path.join(HERE, "../../../cad/data/print-profile.json"))
+NOTE = {"up": [0, 0, 1], "why_up": "a test", "loads": "none: a test", "fits": "none: a test"}
+
+
+def bracket(path, wall=6.0, second=False, broken=False):
+    """an L bracket, 20 wide along X, with one bore through its wall along Y; no chamfers, no teardrops"""
+    doc = FreeCAD.newDocument("t"); P = pd.params(doc, {"WIDE": 20.0, "FOOT": 30.0, "TALL": 30.0, "THICK": wall})
+    for n in range(2 if second else 1):
+        b = doc.addObject("PartDesign::Body", "Bracket" if not n else "Other")
+        sk = pd.outline(b, f"Profile{n}", pd.frame(V(0, 0, 0), (0, 1, 0), (0, 0, 1)),
+                        [((0, 0), None), ((P.FOOT, 0), None), ((P.FOOT, P.THICK), None), ((P.THICK, P.THICK), 2.0), ((P.THICK, P.TALL), None), ((0, P.TALL), None)])
+        pd.pad(b, sk, P.WIDE)
+        pd.pocket(b, pd.circles(b, f"Bore{n}", pd.frame(V(0, 0, 0), (-1, 0, 0), (0, 0, 1)), [(-10.0, 20.0)], 2.75))
+    doc.recompute()
+    if broken: P.set("THICK", 40.0)                  # thicker than the bracket: the outline crosses itself
+    doc.saveAs(path); FreeCAD.closeDocument(doc.Name); return path
+
+
+class Chain(unittest.TestCase):
+    def setUp(self): self.t = tempfile.TemporaryDirectory(); self.d = self.t.name
+    def tearDown(self): self.t.cleanup()
+    def at(self, n): return os.path.join(self.d, n)
+    def go(self, path, notes=None): return ch.run(path, notes or (lambda label, only: NOTE), PROFILE, self.at("out"))
+    def text(self, r): return " | ".join(f"{f['rule']}: {f['text']}" for f in r["fails"])
+
+    def test_a_drawn_project_comes_out_with_its_point_and_chamfers(self):
+        r, = self.go(bracket(self.at("b.FCStd")))
+        self.assertEqual(r["fails"], [], self.text(r)); self.assertEqual(r["result"], "OK")
+        self.assertEqual(r["prepared"]["points"], 1); self.assertGreater(r["prepared"]["bed_chamfers"], 0)
+        self.assertLess(r["measured"]["volume"], r["drawn_volume"])
+        m = Mesh.Mesh(self.at("out/b.stl")); self.assertTrue(m.isSolid()); self.assertAlmostEqual(m.BoundBox.ZMin, 0, 3)
+        self.assertTrue(os.path.isfile(self.at("out/b.step"))); self.assertEqual(rc.load(self.at("out/b.receipt.json")), r)
+
+    def test_the_top_edges_can_have_the_beds_size(self):
+        p = bracket(self.at("b.FCStd")); a, = self.go(p); self.assertNotIn("top_chamfer", a["prepared"]); b, = self.go(p, lambda l, o: dict(NOTE, top_chamfer="bed")); self.assertEqual(b["result"], "OK", self.text(b))
+        self.assertEqual(b["prepared"]["top_chamfer"], dict(choice="bed", size=0.5, smaller=0)); self.assertEqual(b["prepared"]["top_chamfers"], a["prepared"]["top_chamfers"]); self.assertGreater(b["measured"]["volume"], a["measured"]["volume"])
+        self.assertIn("top chamfers (0.5 mm, the same as the bed side)", "\n".join(ch.report([b]))); self.assertTrue(rc.differences(a, b))
+        c, = self.go(p, lambda l, o: dict(NOTE, top_chamfer="printer")); self.assertEqual((c["stl_sha256"], c["prepared"]["top_chamfer"]["size"]), (a["stl_sha256"], 1.0))
+
+    def test_twice_gives_the_same_part(self):
+        p = bracket(self.at("b.FCStd")); a, = self.go(p); b, = self.go(p)
+        self.assertEqual(rc.differences(a, b), []); self.assertEqual(a["stl_sha256"], b["stl_sha256"])
+
+    def test_the_project_file_is_not_changed(self):
+        p = bracket(self.at("b.FCStd")); before = open(p, "rb").read(); self.go(p); self.assertEqual(open(p, "rb").read(), before)
+
+    def test_the_stl_is_turned_to_its_print_direction(self):
+        r, = self.go(bracket(self.at("b.FCStd")), lambda l, o: dict(NOTE, up=[1, 0, 0]))
+        self.assertEqual(r["fails"], [], self.text(r)); self.assertAlmostEqual(r["measured"]["size"][2], 20.0, 2)
+
+    def test_a_broken_feature_fails_and_is_named(self):
+        r, = self.go(bracket(self.at("b.FCStd"), broken=True)); self.assertEqual(r["result"], "FAILED"); self.assertIn("rebuild", self.text(r))
+        self.assertFalse(os.path.exists(self.at("out/b.stl")))
+
+    def test_a_thin_wall_fails(self):
+        r, = self.go(bracket(self.at("b.FCStd"), wall=0.5)); self.assertIn("wall", self.text(r)); self.assertEqual(r["result"], "FAILED")
+
+    def test_no_note_fails(self):
+        r, = self.go(bracket(self.at("b.FCStd")), lambda l, o: None); self.assertIn("no print note", self.text(r))
+
+    def test_each_body_is_a_part(self):
+        rs = self.go(bracket(self.at("b.FCStd"), second=True)); self.assertEqual(sorted(r["part"] for r in rs), ["Bracket", "Other"])
+        self.assertTrue(os.path.isfile(self.at("out/b-Other.stl")))
+
+    def solid(self, name, shape):
+        d = FreeCAD.newDocument("s"); d.addObject("Part::Feature", "Solid").Shape = shape; d.recompute(); d.saveAs(self.at(name)); FreeCAD.closeDocument(d.Name); return self.at(name)
+
+    def test_a_solid_without_sketches_passes_with_a_warning(self):
+        r, = self.go(self.solid("s.FCStd", Part.makeBox(20, 20, 10))); self.assertEqual(r["fails"], [], self.text(r))
+        self.assertTrue(any("no sketches" in w["text"] for w in r["warns"]))
+
+    def test_a_faceted_conversion_is_refused_because_its_bores_cannot_be_seen(self):
+        m = Mesh.Mesh(Part.makeBox(20, 20, 20).cut(Part.makeCylinder(3, 40, V(-10, 10, 10), V(1, 0, 0))).tessellate(0.02))
+        s = Part.Shape(); s.makeShapeFromMesh(m.Topology, 0.01); s = Part.makeSolid(s).removeSplitter()
+        r, = self.go(self.solid("f.FCStd", s)); self.assertIn("facets", self.text(r))
+
+    def test_a_piece_that_starts_in_the_air_fails_unless_the_note_says_why(self):
+        s = Part.makeBox(10, 10, 30).fuse(Part.makeBox(10, 10, 5, V(10, 0, 15))).fuse(Part.makeBox(4, 10, 8, V(16, 0, 8))).removeSplitter()
+        p = self.solid("a.FCStd", s); r, = self.go(p); self.assertIn("air", self.text(r))
+        at = next(f["at"] for f in r["fails"] if f["rule"] == "air")
+        r, = self.go(p, lambda l, o: dict(NOTE, exceptions=[dict(rule="air", at=at, why="a break-off support", within=3)])); self.assertNotIn("air", self.text(r))
+
+
+try: ok = unittest.TextTestRunner(stream=sys.stdout, verbosity=1).run(unittest.defaultTestLoader.loadTestsFromTestCase(Chain)).wasSuccessful()
+except Exception: traceback.print_exc(file=sys.stdout); ok = False
+sys.stdout.flush(); os._exit(0 if ok else 1)
