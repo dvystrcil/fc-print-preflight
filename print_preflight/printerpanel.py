@@ -37,7 +37,7 @@ class PrinterPanel:
         b = W.QPushButton("I have a print profile..."); b.setToolTip("Use a file with a printer's numbers, for example one that somebody gave you"); b.clicked.connect(lambda *_: self.choose()); v.addWidget(b)
         text("You can come back here: click Check, then Printer...", True); v.addStretch()
 
-    def _from(self): return f"These are the numbers in {os.path.basename(self.path)}. " + ("" if where.is_own(self.path) else "If you change them, they are saved as a copy of your own, and that file stays as it is.")
+    def _from(self): return f"The check, the chamfers and the bed in the Print note use these numbers, so they must be your printer's. They come from {os.path.basename(self.path)}. " + ("" if where.is_own(self.path) else "If you change them, they are saved as a copy of your own, and that file stays as it is.")
 
     def answers(self): return {k: e.text() for k, e in self.fields.items()}
 

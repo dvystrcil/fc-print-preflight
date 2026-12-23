@@ -17,11 +17,11 @@ class LayersPanel:
         self.form = W.QWidget(); self.form.setWindowTitle("Layers"); v = W.QVBoxLayout(self.form)
         self.part = W.QComboBox(); self.part.addItems([o.Label for o, _ in self.parts]); self.part.setVisible(len(self.parts) > 1); v.addWidget(self.part)
         def text(): l = W.QLabel(); l.setWordWrap(True); l.setMinimumWidth(60); v.addWidget(l); return l
-        self.way = text(); row = W.QHBoxLayout(); v.addLayout(row)
+        text().setText("Shows how the printer will lay down your part, so you see what hangs in air before you print."); self.way = text(); row = W.QHBoxLayout(); v.addLayout(row)
         self.slider = W.QSlider(QtCore.Qt.Horizontal); self.slider.setPageStep(10); row.addWidget(self.slider, 1); self.box = W.QSpinBox(); row.addWidget(self.box)
         self.words = text(); self.next = W.QPushButton("Next layer that hangs"); self.next.clicked.connect(lambda *_: self.go_next()); v.addWidget(self.next)
         self.above = W.QPushButton("Look from above the bed"); self.above.clicked.connect(lambda *_: self.look_down()); v.addWidget(self.above)
-        text().setText("Shows how the printer will lay down your part. Orange: the printed lines of the walls. Blue: a strip too thin for a whole line. Red: a line with nothing under it. Grey: the inside, which your slicer fills.")
+        text().setText("Orange: the printed lines of the walls. Blue: a strip too thin for a whole line. Red: a line with nothing under it. Grey: the inside, which your slicer fills.")
         text().setText("It is a close guess. Your slicer's preview shows the real lines, with its bridges and seams."); v.addStretch()
         self.slider.valueChanged.connect(self.box.setValue); self.box.valueChanged.connect(self.slider.setValue); self.slider.valueChanged.connect(lambda n: self.show(n - 1))
         self.part.currentIndexChanged.connect(self.load); self.load(0)

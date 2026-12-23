@@ -15,7 +15,7 @@ class ApplyPanel:
         ApplyPanel.shown = self; self.doc = doc; self.parts = [o for o, _ in where.chain().parts(doc)]; self.part = None; self.form = W.QWidget(); self.form.setWindowTitle("Apply to project"); v = W.QVBoxLayout(self.form)
         def text(): l = label(); v.addWidget(l); return l
         def button(name, f): b = W.QPushButton(name); b.clicked.connect(lambda *_: f()); v.addWidget(b); return b
-        text().setText("Puts the small points and chamfers that help the part print into your project, as ordinary Part Design features at the end of the body. Anybody can open the file, and change them or switch them off. Your own features and sketches stay as they are.")
+        text().setText("Use this when others should get them too, or to change them yourself: it puts the small points and chamfers that help the part print into your project, as ordinary Part Design features at the end of the body. Anybody can open the file, and change them or switch them off. Your own features and sketches stay as they are.")
         self.state = text(); self.go = button("", self.run); self.out = button("Take them out", self.remove); self.note = button("Open the print note", lambda: open_note(doc, self.part, ApplyPanel))
         text().setText("Prepare and export doesn't need this. Its files have them either way, unless you switched one off here."); v.addStretch(); self.look()
 

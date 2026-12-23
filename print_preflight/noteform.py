@@ -85,7 +85,7 @@ def gap(text):
     if field == "up": return "missing", FIELDS[0], "Which way up it prints. The form suggests one."
     if field == "why_up": return "missing", FIELDS[0], 'Why it prints that way up. Example: "no overhangs".'
     if field == "loads":
-        if m(": pulls across the layers"): return "problem", field, f"{m(': pulls across the layers')}: pulls the layers apart, and a print is weakest there. Print it another way up, or write why it holds."
+        if m(": pulls across the layers"): return "problem", field, f"'{m(': pulls across the layers')}' pulls the layers apart this way up. Choose another way up, or say why it holds."
         if m(": `stretch`"): return "missing", field, f"{m(': `stretch`')}: which way does it pull? Click a face or an edge on the model, then Use the selected face or edge."
         return "missing", field, "A load has no name. Write what pulls or bends the part." if "no `what`" in rest else LOADS
     if field == "fits":
@@ -165,8 +165,7 @@ def facts(m, best, loads):
     """what one direction means for the print, beside the suggestion"""
     out = [f"Smallest layer: {m['weakest']:.0f} mm\u00b2" + (f" (suggested: {best['weakest']:.0f})" if best and abs(best["weakest"] - m["weakest"]) >= 1 else "") + ". That is where a print splits first."]
     out.append(f"Overhang: {m['overhang']:.0f} mm\u00b2" + (f" (suggested: {best['overhang']:.0f})" if best and abs(best["overhang"] - m["overhang"]) >= 1 else "") + ".")
-    if m["across"]: out.append(f"{m['across']} of your loads pulls the layers apart this way up.")
-    elif not loads: out.append("Judged by the shape alone. Add the loads: they can change the suggestion.")
+    if not loads: out.append("Judged by the shape alone. Add the loads: they can change the suggestion.")
     if not m["stands"]: out.append("It doesn't stand safely on the bed this way.")
     if not m["fits"]: out.append("It is too big for the bed this way.")
     return "\n".join(out)

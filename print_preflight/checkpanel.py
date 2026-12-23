@@ -46,7 +46,7 @@ def open_note(doc, part, back):
 
 
 class CheckPanel:
-    WHAT = "Looks for places on your part that won't print well, the way up your print note says. It changes nothing."
+    WHAT = "Look here before you print: it finds the places on your part that won't print well, the way up your print note says. It changes nothing."
 
     shown = None
 

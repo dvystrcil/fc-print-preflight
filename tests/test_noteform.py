@@ -138,7 +138,13 @@ class NoteForm(unittest.TestCase):
 
     def test_a_weak_direction_is_shown_beside_the_suggested_one(self):
         m = dict(weakest=96, overhang=0, across=1, stands=True, fits=True); best = dict(m, weakest=504, across=0); t = nf.facts(m, best, [(0, 1, 0)])
-        self.assertIn("96 mm\u00b2 (suggested: 504)", t); self.assertIn("pulls the layers apart", t); self.assertNotIn("suggested", nf.facts(best, best, []))
+        self.assertIn("96 mm\u00b2 (suggested: 504)", t); self.assertNotIn("suggested", nf.facts(best, best, []))
+
+    def test_a_load_across_the_layers_is_named_with_what_to_do(self):
+        """once: the list on top of the form has it, so the facts under the choice don't"""
+        note = dict(up=[0, 0, 1], why_up="x", loads=[dict(what="a bag hangs on the arm", stretch=[0, 0, 1])], fits="none: x"); (p,) = pn.problems(note)
+        self.assertEqual(nf.gap(p), ("problem", "loads", "'a bag hangs on the arm' pulls the layers apart this way up. Choose another way up, or say why it holds."))
+        self.assertNotIn("apart", nf.facts(dict(weakest=96, overhang=0, across=1, stands=True, fits=True), None, [(0, 0, 1)]))
 
     def test_a_layer_says_how_high_it_is_and_what_hangs_in_it(self):
         self.assertEqual(nf.layer_words(0, 60, 0.2, []), "Layer 1 of 60, from 0 to 0.2 mm above the bed.")

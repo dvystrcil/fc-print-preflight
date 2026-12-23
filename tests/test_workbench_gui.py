@@ -10,7 +10,7 @@ import FreeCAD as App, FreeCADGui as Gui
 from PySide import QtCore, QtWidgets as W
 
 SHOTS = os.environ["WB_SHOTS"]; OUT = open(os.path.join(SHOTS, "result.txt"), "w")
-from print_preflight import where, checkpanel, notepanel, layerspanel, sizespanel, exportpanel, applypanel, printerpanel, marks, printer as pr
+from print_preflight import where, checkpanel, notepanel, layerspanel, sizespanel, exportpanel, applypanel, printerpanel, marks, noteform, printer as pr
 PROFILE = where.profile()
 EX = os.path.join(os.path.dirname(where.HERE), "example")
 V = App.Vector
@@ -160,13 +160,21 @@ class Window(unittest.TestCase):
     def test_fit_all_leaves_the_plate_out(self):
         v = Gui.activeDocument().activeView(); v.setCameraType("Orthographic"); p = self.form(); v.fitAll(); spin(80); a = v.getCameraNode().height.getValue(); p.layers.clear(); v.fitAll(); spin(80); self.assertAlmostEqual(v.getCameraNode().height.getValue(), a, delta=0.01 * a)      # with the plate it would be several times as high
 
+    def test_every_panel_begins_with_why(self):
+        """the first words of each form say what it is good for, and no sentence is there twice (but for the two lines of what is still to fill in: each can stand alone)"""
+        for make, words in ((notepanel.NotePanel, "weak between them"), (checkpanel.CheckPanel, "before you print"), (applypanel.ApplyPanel, "others should get them too"), (exportpanel.ExportPanel, "files for your slicer"),
+                            (layerspanel.LayersPanel, "before you print"), (sizespanel.SizesPanel, "come out as whole lines"), (lambda d: printerpanel.PrinterPanel(d, None), "must be your printer's")):
+            p = make(self.doc); Gui.Control.showDialog(p); spin(10); L = [l.text() for l in p.form.findChildren(W.QLabel) if l.text()]; self.assertIn(words, L[0]); S = [s.strip() for t in L for row in t.replace(noteform.LOADS, "").replace(noteform.FITS, "").split("\n") for s in row.split(". ") if len(s) > 25]; self.assertEqual(sorted(S), sorted(set(S)))
+            if hasattr(p, "done"): p.done()
+            Gui.Control.closeDialog(); spin(5)
+
     def test_a_curved_face_says_so(self):
         p = self.form(); Gui.Selection.clearSelection(); i = next(i for i, f in enumerate(self.body.Shape.Faces, 1) if f.Surface.TypeId == "Part::GeomCylinder"); Gui.Selection.addSelection(self.body.Tip, f"Face{i}"); spin(5)
         self.assertIn("isn't flat", p.picked.text()); self.assertFalse(p.bed.isEnabled())
 
     def test_loads_change_the_suggestion_but_not_a_choice(self):
         p = self.form(); chosen = p.up.text(); p.loads.add(("a push from the side", "1, 0, 0", "")); spin(5)
-        self.assertEqual(p.up.text(), chosen); self.assertIn("pulls the layers apart", p.facts.text()); self.assertNotIn(p.found[0]["up"][0], (1.0, -1.0)); self.assertIn("pulls the layers apart", p.state.text())
+        self.assertEqual(p.up.text(), chosen); self.assertIn("'a push from the side' pulls the layers apart", p.state.text()); self.assertNotIn(p.found[0]["up"][0], (1.0, -1.0)); self.assertIn("pulls the layers apart", p.state.text())
 
     def test_the_note_is_saved_and_read_back(self):
         p = self.form(); p.why.setText("on its side: the hook's shape is in every layer"); e = p.loads.add(("a bag hangs on the arm", "", "")); spin(5)
