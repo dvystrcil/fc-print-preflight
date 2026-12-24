@@ -1,4 +1,4 @@
-# printcheck: the shared print check. One finished part (as printed: teardrops and chamfers on it) against its print note
+# printcheck: the shared print check. One finished part (as printed: teardrops and chamfers on it) against its About your part file
 # and the printer's profile. By hand, no AI: printcheck.sh <part.step>. The rules in words: PRINT-RULES.md.
 # Generic: every size comes from the printer's data (the VT350's: cad/data/print-profile.json).
 #
@@ -6,7 +6,7 @@
 #   r = pk.check(shape, note, profile)      # {"fails": [...], "warns": [...]}, each {rule, text, at, ...}; [] fails = pass
 #
 # Fails:
-#   note    the print note is incomplete, or a load pulls the layers apart and nothing says why that holds (printnote.py)
+#   note    the About your part file is incomplete, or a load pulls the layers apart and nothing says why that holds (printnote.py)
 #   bed     an outside edge of the first-layer face is sharp, rounded, or chamfered less than the profile's first_layer
 #   bore    a bore whose top bridges has no point, or has a steep one (over the profile's apex: a hand-drawn 45-55 deg point)
 #   wall    a wall narrower than the profile's min_lines, or a floor or roof thinner than its min_floor_layers

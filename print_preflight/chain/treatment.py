@@ -82,7 +82,7 @@ def changed(a, b):
     # each number against its own kind's size: a rebuild moves the last digits, and a number that should be 0 is only noise
     x, y = a["shape"], b["shape"]; size = max(x[0], 1.0) ** (1 / 3); turn = max(map(abs, x[5:])); near = [1e-7 * x[0], 1e-7 * x[1]] + [1e-6 * size] * 3 + [1e-7 * turn] * 6
     out = ["the shape changed"] if any(abs(p - q) > n for p, q, n in zip(x, y, near)) else []
-    return out + [w for k, w in (("note", "the print note changed"), ("printer", "the printer's numbers changed")) if a[k] != b[k]]
+    return out + [w for k, w in (("note", "the answers in About your part changed"), ("printer", "the printer's numbers changed")) if a[k] != b[k]]
 
 
 def read(body):
@@ -309,7 +309,7 @@ def apply_all(doc, parts, profile, replace=False):
 def _apply(body, note, profile, replace):
     if not body.isDerivedFrom("PartDesign::Body"): raise Refused(f"{body.Label} is a finished solid without a Body, so it has no history to add features to. Select it, and make a new Body in Part Design: the Body starts from it. Then try again.")
     try: up = V(*note["up"]); up.normalize()
-    except Exception: raise Refused("The print note doesn't say which way up the part is printed.")
+    except Exception: raise Refused("The About your part file doesn't say which way up the part is printed.")
     old = read(body) or dict(off={}, edited=[], moved=[], repicked=[], input=None)
     if _by_hand(old) and not replace: raise Ask("; ".join(_by_hand(old)))
     if ours(body): _take_out(body)

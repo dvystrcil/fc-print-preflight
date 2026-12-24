@@ -7,7 +7,7 @@
 #   whose face is too narrow for it is skipped and reported, not given a size nobody tested.
 # - `top` and its step-downs on narrow faces are whole layers (`step`): the top layers print at their nominal height,
 #   and a 45 deg chamfer rises as much as it is wide. exact=True takes `top` as given, for a part whose top edges must
-#   match its bed edges (the print note's top_chamfer, vt350#453); an edge with no room for it still steps down in whole layers.
+#   match its bed edges (the About your part file's top_chamfer, vt350#453); an edge with no room for it still steps down in whole layers.
 #
 #   import printchamfer as pc
 #   new, info = pc.chamfer(shape, FreeCAD.Vector(0, 0, 1), bottom=0.5, top=1.0, step=0.2)

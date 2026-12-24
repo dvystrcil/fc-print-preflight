@@ -2,10 +2,10 @@
 # The shared print check, by hand: is this part ready to print on this printer? (printcheck.py; the rules: PRINT-RULES.md)
 #
 #   printcheck.sh <part.step> [--note part.print.json] [--profile print-profile.json]
-#   printcheck.sh --init <part.step>          write an empty print note beside the part, to fill in
+#   printcheck.sh --init <part.step>          write an empty About your part file beside the part, to fill in
 #
 #   part      the finished part as printed, teardrops and chamfers on it. Only an STL? stl2solid.sh makes the STEP
-#   --note    default: beside the part, <part>.print.json
+#   --note    the part's About your part file: how it is printed and used. Default: beside the part, <part>.print.json
 #   --profile the printer's data. Default: PRINT_PROFILE
 # Prints each finding with its place in the part's own coordinates. The last line is "printcheck: OK ..." (exit 0) or
 # "printcheck: FAILED ..." (exit 1). Takes about 5 s a part and under 1 GB.
@@ -37,9 +37,9 @@ if (( INIT )); then
   "exceptions": []
 }
 J
-    echo "printcheck: wrote $NOTE; fill it in (PRINT-RULES.md, \"The print note\")"; exit 0
+    echo "printcheck: wrote $NOTE; fill it in: it says how your part will be printed and used (PRINT-RULES.md, \"The About your part file\")"; exit 0
 fi
-[[ -f "$NOTE" ]] || { echo "printcheck: FAILED: no print note $NOTE (make one: printcheck.sh --init \"$PART\")" >&2; exit 1; }
+[[ -f "$NOTE" ]] || { echo "printcheck: FAILED: no About your part file $NOTE (make one: printcheck.sh --init \"$PART\")" >&2; exit 1; }
 [[ -n "$PROFILE" ]] || fail "which printer? Give its numbers with --profile, or set PRINT_PROFILE. To make the file: python3 $HERE/print_preflight/printer.py my-printer.json (--help shows the numbers)"
 [[ -f "$PROFILE" ]] || { echo "printcheck: FAILED: no print profile $PROFILE" >&2; exit 1; }
 source "$HERE/find_freecad.sh"; WHY="$(find_freecad 2>&1 >/dev/null)" || fail "$WHY"; find_freecad

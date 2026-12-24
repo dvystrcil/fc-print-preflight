@@ -21,23 +21,23 @@ class PrinterPanel:
     def __init__(self, doc, then, back=None):
         """then: the panel to open when there is a printer; back: the one to open on Cancel"""
         PrinterPanel.shown = self; self.doc, self.then, self.back = doc, then, back; self.path, why = where.printer(); self.old = where.chain().rc.load(self.path) if self.path else None
-        self.form = W.QWidget(); self.form.setWindowTitle("Your printer"); v = W.QVBoxLayout(self.form)
+        self.form = W.QWidget(); self.form.setWindowTitle("Printer settings"); v = W.QVBoxLayout(self.form)
         def text(t="", small=False):
             l = W.QLabel(t); l.setWordWrap(True); l.setMinimumWidth(60); v.addWidget(l)
             if small: f = l.font(); f.setPointSizeF(f.pointSizeF() * 0.9); l.setFont(f)
             return l
         self.head = text(why + " " if why else ""); self.fields, self.wrong = {}, {}
         self.head.setText(self.head.text() + (self._from() if self.old else
-            "Which printer is this for? The check needs its numbers. Below are the usual ones for a 0.4 mm nozzle. Compare them with your slicer, and change what is different."))
+            "Printer settings tell the other panels what your printer can print. These are the usual values for a 0.4 mm nozzle. Compare them with your slicer, and change what is different."))
         a = pr.answers(self.old) if self.old else pr.START
         for q in pr.QUESTIONS:
             row = W.QHBoxLayout(); l = W.QLabel(q.label); row.addWidget(l, 1); e = self.fields[q.key] = W.QLineEdit(a[q.key]); e.setMaximumWidth(90); e.setToolTip(q.why); l.setBuddy(e); row.addWidget(e); row.addWidget(W.QLabel("mm")); v.addLayout(row)
             text(q.why, True); self.wrong[q.key] = text(); self.wrong[q.key].setStyleSheet("font-weight: bold"); self.wrong[q.key].hide()
         self.fields["nozzle"].textEdited.connect(self.nozzle); self.usual = pr.lines(a["nozzle"])
-        b = W.QPushButton("I have a print profile..."); b.setToolTip("Use a file with a printer's numbers, for example one that somebody gave you"); b.clicked.connect(lambda *_: self.choose()); v.addWidget(b)
-        text("You can come back here: click Print check, then Printer...", True); v.addStretch()
+        b = W.QPushButton("Use a settings file..."); b.setToolTip("Use a file with printer settings, for example one that somebody gave you"); b.clicked.connect(lambda *_: self.choose()); v.addWidget(b)
+        text("To come back here later, open Print check and click Printer settings...", True); v.addStretch()
 
-    def _from(self): return f"The check, the chamfers and the bed in the Print note use these numbers, so they must be your printer's. They come from {os.path.basename(self.path)}. " + ("" if where.is_own(self.path) else "If you change them, they are saved as a copy of your own, and that file stays as it is.")
+    def _from(self): return f"Printer settings tell the other panels what your printer can print, so they have to match your printer. They come from the file {os.path.basename(self.path)}. " + ("" if where.is_own(self.path) else "If you change them, they are saved in a new file, and this one doesn't change.")
 
     def answers(self): return {k: e.text() for k, e in self.fields.items()}
 
@@ -53,7 +53,7 @@ class PrinterPanel:
         if self.old is None or pr.profile(a, self.old) != self.old:
             p = self.path if self.path and where.is_own(self.path) else where.new_own()
             try: pr.save(p, pr.profile(a, self.old))
-            except OSError as e: self.head.setText(f"The numbers couldn't be saved: {e}"); return False
+            except OSError as e: self.head.setText(f"The printer settings couldn't be saved: {e}"); return False
             where.set_profile(p)
         self.leave(self.then); return True
 
@@ -63,7 +63,7 @@ class PrinterPanel:
 
     def use(self, p):
         bad = pr.unusable(p)
-        if bad: self.head.setText(bad + " Choose another file, or fill in the numbers here."); return
+        if bad: self.head.setText(bad + " Choose another file, or fill in the settings here."); return
         where.set_profile(p); self.leave(self.then)
 
     def leave(self, to):

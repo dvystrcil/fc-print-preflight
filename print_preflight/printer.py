@@ -15,8 +15,8 @@ QUESTIONS = [
     Q("line_inner", "Inner wall line", "0.45", "The same for the lines behind it. A wall that is a whole number of lines wide prints without gaps."),
     Q("layer_height", "Layer height", "0.2", "How thick one layer is, in your slicer's print settings. Most prints use 0.2."),
     Q("bed_x", "Bed width", "220", "How far you can print from left to right. Your printer's data sheet has it."),
-    Q("bed_y", "Bed depth", "220", "How far you can print from front to back. The check says when a part doesn't fit."),
-    Q("height", "Print height", "", "How high your printer can print. Leave it empty if you don't know. Then the check doesn't look at the height."),
+    Q("bed_y", "Bed depth", "220", "How far you can print from front to back. Print check tells you when a part doesn't fit."),
+    Q("height", "Print height", "", "How high your printer can print. Leave it empty if you don't know. Then Print check doesn't look at the height."),
 ]
 
 START = {q.key: q.start for q in QUESTIONS}
@@ -80,7 +80,7 @@ def unusable(path):
     name = os.path.basename(path)
     if not os.path.isfile(path): return f"There is no file {name} any more ({path})."
     try: p = json.load(open(path, encoding="utf-8")); answers(p); [float(p["chamfer"][k]) for k in ("first_layer", "top", "top_step")]; [float(p["teardrop"][k]) for k in ("flank_deg", "apex", "overhang_deg")]; [int(p["wall"][k]) for k in ("loops", "min_lines", "min_floor_layers")]
-    except (ValueError, KeyError, TypeError, AttributeError, OSError): return f"{name} doesn't hold a printer's numbers."
+    except (ValueError, KeyError, TypeError, AttributeError, OSError): return f"{name} doesn't hold printer settings."
     return None
 
 

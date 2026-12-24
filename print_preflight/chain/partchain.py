@@ -2,7 +2,7 @@
 # Generic: any project, any FDM printer; every size comes from the print profile. The rules: PRINT-RULES.md.
 #
 #   1 rebuild   open the project, rebuild every feature from its sketches; stop at one with an error
-#   2 note      read each part's print note (print direction, loads, fits, exceptions)
+#   2 note      read each part's About your part file, .print.json (print direction, loads, fits, exceptions)
 #   3 prepare   add the points on lying bores (teardrop.py), slopes under what hangs (slope.py) and the print chamfers
 #               (printchamfer.py): prepare.py. A project
 #               that carries them as features (treatment.py) gives the same part: they are worked out afresh, unless a
@@ -66,7 +66,7 @@ def one(o, history, label, note, profile, out, name, own=None):
     """one part's receipt; writes its files. own: what the project itself carries of the points, slopes and chamfers (treatment.settle)"""
     r = dict(version=rc.VERSION, part=label, note=note, profile=rc.used(profile), freecad=".".join(FreeCAD.Version()[:3]), fails=[], warns=[], result="FAILED")
     sh = own["shape"] if own else o.Shape.copy(); r["drawn_volume"] = round(sh.Volume, 3)
-    if note is None: r["fails"].append(_f("note", "no print note: make one with partchain.sh --init")); return r
+    if note is None: r["fails"].append(_f("note", "no About your part file: make one with partchain.sh --init")); return r
     if len(sh.Solids) != 1 or not sh.isValid(): r["fails"].append(_f("rebuild", f"one valid solid, please: {len(sh.Solids)} solids, valid {sh.isValid()}")); return r
     if len(sh.Solids) == 1: sh = sh.Solids[0]
     if not history: r["warns"].append(_f("source", "a finished solid, no sketches: it can't be changed or rebuilt"))
@@ -85,7 +85,7 @@ def one(o, history, label, note, profile, out, name, own=None):
     for f in r["warns"]:                                          # why nothing was built up to it
         q = min((q for q in work.get("left", []) if f["rule"] == "air" and V(*q["at"]).distanceToPoint(V(*f["at"])) < q["far"] + 2), key=lambda q: V(*q["at"]).distanceToPoint(V(*f["at"])), default=None)
         if q: f["say"] = f"It got no slope: {q['why']}. Change the drawing there, or use a support."
-        elif f["rule"] == "air" and not pn.slopes(note) and "by_hand" not in r["prepared"]: f["say"] = "Slopes are turned off in the print note. Change the drawing there, or use a support."
+        elif f["rule"] == "air" and not pn.slopes(note) and "by_hand" not in r["prepared"]: f["say"] = "Slopes are turned off in the About your part file. Change the drawing there, or use a support."
     pl = as_printed(new, up); done = new.copy(); done.Placement = pl.multiply(done.Placement); b = done.optimalBoundingBox()
     r["measured"] = dict(volume=round(done.Volume, 3), area=round(done.Area, 3), size=[round(x, 3) for x in (b.XLength, b.YLength, b.ZLength)])
     bed = [float(x) for x in profile.get("bed_mm") or []]
@@ -93,7 +93,7 @@ def one(o, history, label, note, profile, out, name, own=None):
     if turn: r["warns"].append(_f("turn", f"{b.XLength:.0f} x {b.YLength:.0f} mm fits the {bed[0]:g} x {bed[1]:g} bed only when turned about {turn:.0f} degrees"))
     high = profile.get("height_mm"); big = [f"{b.XLength:.0f} x {b.YLength:.0f} mm on the bed, and the bed is {bed[0]:g} x {bed[1]:g}"] if turn is None else []
     if high and b.ZLength > high + 0.01: big.append(f"{b.ZLength:.0f} mm high as printed, and the printer prints {high:g} mm high")
-    if big:      # with what would fit, in the Print note's words
+    if big:      # with what would fit, in the panel's words
         ways = orient.rank(orient.triangles(new), [l["stretch"] for l in note["loads"] if pn._vec(l.get("stretch"))] if isinstance(note.get("loads"), list) else [], float(profile["teardrop"]["overhang_deg"]), bed, high)
         r["warns"] += [dict(_f("size", t), say=orient.too_big(ways, dict(up=pn._vec(tuple(up)), fits=False, low=turn is None), high)) for t in big[:1]] + [_f("size", t) for t in big[1:]]
     os.makedirs(out, exist_ok=True); stl = os.path.join(out, name + ".stl")

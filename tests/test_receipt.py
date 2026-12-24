@@ -30,6 +30,10 @@ class Receipt(unittest.TestCase):
     def test_a_receipt_with_nothing_measured_never_matches(self):
         self.assertTrue(self.but(measured=None))
 
+    def test_a_receipt_from_before_the_new_name_still_compares(self):
+        for old, new in (("no print note: make one with partchain.sh --init", "no About your part file: make one with partchain.sh --init"), ("the chamfers in the project are out of date: the print note changed. This check", "the chamfers in the project are out of date: the answers in About your part changed. This check")):
+            a, b = (dict(A, warns=[dict(rule="x", text=t, at=None)]) for t in (old, new)); self.assertEqual(rc.differences(a, b), []); self.assertEqual(rc.differences(b, a), []); self.assertTrue(rc.differences(a, A))
+
     def test_the_profiles_notes_are_left_out(self):
         self.assertEqual(rc.used({"_about": "x", "layer_height": 0.2, "wall": {"_n": "x", "min_lines": 2}, "bed": 1}), {"layer_height": 0.2, "wall": {"min_lines": 2}})
 

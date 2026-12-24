@@ -13,7 +13,7 @@ def tell(text): QtWidgets.QMessageBox.information(Gui.getMainWindow(), "Print Pr
 
 def ready(doc):
     """what stops the chain from reading this project, or None"""
-    if not doc.FileName: return "Save the project first. Its print note goes beside the file."
+    if not doc.FileName: return "Save your project first. Your answers in About your part are saved in a file beside it."
     if not where.chain().parts(doc): return "There is no part here yet: draw a Body first."
     return None
 
@@ -34,7 +34,7 @@ class _Command:
 
 
 class Note(_Command):
-    def GetResources(self): return dict(MenuText="Print note", Pixmap=where.icon("note"), ToolTip="Say how the part is printed, what pulls on it and what fits in it")
+    def GetResources(self): return dict(MenuText="About your part", Pixmap=where.icon("note"), ToolTip="Say how your part will be printed and used")
 
     def panel(self, doc):
         from .notepanel import NotePanel

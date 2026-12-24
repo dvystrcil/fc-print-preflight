@@ -66,11 +66,11 @@ class Treat(unittest.TestCase):
         r = self.chain(); self.assertIn("the shape changed", self.said(r)); self.assertEqual(r["measured"], fresh["measured"]); self.apply(); self.same(fresh, self.chain()); self.assertAlmostEqual(self.b.Shape.Volume, fresh["measured"]["volume"], 3)
 
     def test_a_change_in_the_note_or_the_printer_is_out_of_date(self):
-        self.apply(); self.assertEqual(self.said(self.chain()), ""); self.assertIn("the print note changed", self.said(self.chain(dict(NOTE, top_chamfer="bed")))); self.assertEqual(self.said(self.chain(dict(NOTE, why_up="other words"))), "")
+        self.apply(); self.assertEqual(self.said(self.chain()), ""); self.assertIn("the answers in About your part changed", self.said(self.chain(dict(NOTE, top_chamfer="bed")))); self.assertEqual(self.said(self.chain(dict(NOTE, why_up="other words"))), "")
         p = json.loads(json.dumps(PROFILE)); p["chamfer"]["top"] = 0.8; self.assertIn("the printer's numbers changed", self.said(self.chain(profile=p)))
 
     def test_another_print_direction_moves_everything(self):
-        self.apply(); n = dict(NOTE, up=[-1, 0, 0]); self.assertIn("the print note changed", self.said(self.chain(n))); self.apply(n); r = self.chain(n); self.assertEqual(self.said(r), ""); self.assertAlmostEqual(self.b.Shape.Volume, r["measured"]["volume"], 3)
+        self.apply(); n = dict(NOTE, up=[-1, 0, 0]); self.assertIn("the answers in About your part changed", self.said(self.chain(n))); self.apply(n); r = self.chain(n); self.assertEqual(self.said(r), ""); self.assertAlmostEqual(self.b.Shape.Volume, r["measured"]["volume"], 3)
         self.doc.undo(); self.doc.undo(); self.same(r, self.chain(n))
 
     def test_a_feature_that_is_switched_off_stays_off(self):
@@ -134,8 +134,8 @@ class Treat(unittest.TestCase):
 
     def test_slopes_turned_off_later_leave_the_project_until_it_is_renewed(self):
         """never without a word: the project keeps its slopes and is out of date; a renewal takes them out, and the box on again brings them back"""
-        v = self.arms(); no = dict(PLAIN, slopes=False); self.apply(PLAIN); had = self.solids(); whole = self.b.Shape.Volume; r = self.chain(no); self.assertIn("the print note changed", self.said(r)); self.assertNotIn("slopes", r["prepared"]); self.assertLess(r["measured"]["volume"], v)
-        self.assertEqual(tr.look(self.b, no, PROFILE)["stale"], ["the print note changed"]); self.assertEqual((self.solids(), self.b.Shape.Volume), (had, whole))
+        v = self.arms(); no = dict(PLAIN, slopes=False); self.apply(PLAIN); had = self.solids(); whole = self.b.Shape.Volume; r = self.chain(no); self.assertIn("the answers in About your part changed", self.said(r)); self.assertNotIn("slopes", r["prepared"]); self.assertLess(r["measured"]["volume"], v)
+        self.assertEqual(tr.look(self.b, no, PROFILE)["stale"], ["the answers in About your part changed"]); self.assertEqual((self.solids(), self.b.Shape.Volume), (had, whole))
         self.apply(no); self.assertFalse([n for n in self.solids() if n.startswith("Slope")]); self.assertIn("Bed chamfer", self.solids()); q = self.chain(no); self.assertEqual(self.said(q), ""); self.assertAlmostEqual(self.b.Shape.Volume, r["measured"]["volume"], 2)
         self.apply(PLAIN); self.assertEqual(self.solids(), had); self.assertAlmostEqual(self.b.Shape.Volume, whole, 6)
 

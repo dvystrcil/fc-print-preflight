@@ -38,15 +38,15 @@ class SizesPanel:
     def __init__(self, doc):
         self.doc = doc; self.form = W.QWidget(); self.form.setWindowTitle("Printed sizes"); v = W.QVBoxLayout(self.form)
         def text(): l = W.QLabel(); l.setWordWrap(True); l.setMinimumWidth(60); v.addWidget(l); return l
-        text().setText("Sizes this printer lays down exactly. Use them in a sketch, and the walls come out as whole lines."); self.rows = text()
+        text().setText("Printed sizes are the sizes your printer prints exactly. Use them in your sketches, so that walls are a whole number of printed lines."); self.rows = text()
         self.b = W.QPushButton(); self.b.clicked.connect(lambda *_: self.add()); v.addWidget(self.b); self.state = text(); self.printer = text(); v.addStretch(); self.look()
 
     def look(self):
-        p = where.profile(); self.sizes = where.chain().pn.sizes(where.chain().rc.load(p)); self.printer.setText(f"Printer settings: {os.path.basename(p)}. To change them: Print check, then Printer..."); self.printer.setToolTip(p)
+        p = where.profile(); self.sizes = where.chain().pn.sizes(where.chain().rc.load(p)); self.printer.setText(f"Printer settings: {os.path.basename(p)}. To change them, open Print check and click Printer settings..."); self.printer.setToolTip(p)
         self.rows.setText("<table cellspacing=4>" + "".join(f"<tr><td><b>{k}</b></td><td>{v:g} mm</td><td>{what}</td></tr>" for k, v, what in nf.size_rows(self.sizes)) + "</table>")
-        sh = sheet(self.doc); old = behind(sh, self.sizes) if sh else []; self.b.setText("Update the project" if sh else "Add them to the project"); self.b.setEnabled(not sh or bool(old))
-        self.state.setText("The project doesn't have them yet." if not sh else f"In the project, but not up to date: {', '.join(old)}." if old else
-                           f"They are in the project's {sh.Label} sheet. In a sketch dimension, click the f(x) button and type {sh.Name}.WALL4. They have no unit: write {sh.Name}.WALL4 + 1, not + 1 mm.")
+        sh = sheet(self.doc); old = behind(sh, self.sizes) if sh else []; self.b.setText("Update your project" if sh else "Add them to your project"); self.b.setEnabled(not sh or bool(old))
+        self.state.setText("They aren't in your project yet." if not sh else f"They are in your project, but these are out of date: {', '.join(old)}." if old else
+                           f"They are in the {sh.Label} sheet of your project. To use one in a sketch, click the f(x) button of a dimension and type {sh.Name}.WALL4. The sizes have no unit, so write {sh.Name}.WALL4 + 1, not + 1 mm.")
 
     def add(self): put(self.doc, self.sizes); self.look()
     def reject(self): Gui.Control.closeDialog(); return True

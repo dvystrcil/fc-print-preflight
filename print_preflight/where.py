@@ -37,7 +37,7 @@ def printer():
 
 def profile():
     p, why = printer()
-    if not p: raise RuntimeError(why or "Choose your printer first: click Print check, then fill in the Printer form.")
+    if not p: raise RuntimeError(why or "Fill in your printer settings first. Open Print check to get there.")
     return p
 
 

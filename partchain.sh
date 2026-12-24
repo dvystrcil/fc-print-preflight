@@ -2,10 +2,10 @@
 # Send a FreeCAD project through the print chain, on your own computer. How-to:
 # https://github.com/dvystrcil/vt350/blob/main/platform/chain/README.md
 #
-#   partchain.sh --init <project.FCStd> [--body LABEL]    write an empty print note, to fill in
+#   partchain.sh --init <project.FCStd> [--body LABEL]    write an empty About your part file, to fill in: how the part is printed and used
 #   partchain.sh <project.FCStd> [--out DIR] [--profile print-profile.json] [--expect old.receipt.json]
 #
-#   --body    the project holds more than one body: the label of the one this note is for
+#   --body    the project holds more than one body: the label of the one this file is for
 #   --out     where the STEP, STL and receipt go. Default: <project>-print/ beside the project
 #   --profile the printer's data. Default: PRINT_PROFILE
 #   --expect  a receipt from an earlier run (yours or somebody else's): fail if this isn't the same part (one-part projects)

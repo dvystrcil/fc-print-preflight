@@ -1,4 +1,4 @@
-"""The Print note form, a task panel. It suggests a print direction (platform/freecad/orient.py) and draws the layers on the
+"""The About your part panel. It suggests a print direction (platform/freecad/orient.py) and draws the layers on the
 model; the person decides. What it saves is noteform.build(); what is still missing comes from printnote.problems()."""
 import os
 
@@ -9,7 +9,7 @@ from PySide import QtCore, QtWidgets as W
 from . import noteform as nf, where
 from .marks import Layers
 
-CLICK = "Click a flat face on the model."
+CLICK = "To use a different position, click a flat face on the model, then click the button below."
 
 
 def selected(edge_ok, parts):
@@ -65,12 +65,12 @@ class NotePanel:
     def __init__(self, doc, part=None, back=None):
         """part: the label to begin with. back: what to do when this form closes"""
         self.back = back; self.doc, self.parts, self.old, self.busy, self.auto_why = doc, where.chain().parts(doc), {}, True, ""
-        self.layers = Layers(doc); self.profile = where.chain().rc.load(where.profile()); self.form = W.QWidget(); self.form.setWindowTitle("Print note"); v = W.QVBoxLayout(self.form); self.layers.form = self.form
+        self.layers = Layers(doc); self.profile = where.chain().rc.load(where.profile()); self.form = W.QWidget(); self.form.setWindowTitle("About your part"); v = W.QVBoxLayout(self.form); self.layers.form = self.form
         def say(t, box): l = note_label(); l.setText(t); box.addWidget(l)
-        say("A print is strong along its layers and weak between them. Say here how your part is used, and the check can warn you before you print.", v)
+        say("How will your part be printed and used? Print check and Prepare and export use your answers to find problems and prepare the files. This panel will not alter your part.", v)
         self.part = W.QComboBox(); self.part.addItems([o.Label for o, _ in self.parts]); self.part.setVisible(len(self.parts) > 1); v.addWidget(self.part)
         self.state = note_label(); v.addWidget(self.state)
-        g = W.QGroupBox("Which way up"); q = W.QVBoxLayout(g); v.addWidget(g); say("It decides where the layers run, and what needs support.", q)
+        g = W.QGroupBox("Print position"); q = W.QVBoxLayout(g); v.addWidget(g); say("The print position sets the direction of the layers and which areas need support. A print is strong along its layers and weak between them.", q)
         self.choice = W.QComboBox(); self.choice.setSizeAdjustPolicy(W.QComboBox.AdjustToMinimumContentsLengthWithIcon); self.choice.setMinimumContentsLength(12); self.choice.activated.connect(self.choose); q.addWidget(self.choice)
         self.facts = note_label(); q.addWidget(self.facts); self.picked = note_label(); q.addWidget(self.picked)
         self.bed = W.QPushButton("Put this face on the bed"); self.bed.clicked.connect(lambda *_: self.on_bed()); q.addWidget(self.bed)
@@ -78,16 +78,16 @@ class NotePanel:
         f.addRow("Up", self.up); f.addRow("Why", self.why)
         g = W.QGroupBox("Top edges: the chamfer on the edges that face up"); q = W.QVBoxLayout(g); v.addWidget(g)
         self.top = W.QComboBox(); self.top.setSizeAdjustPolicy(W.QComboBox.AdjustToMinimumContentsLengthWithIcon); self.top.setMinimumContentsLength(12); self.tops = nf.top_choices(self.profile); self.top.addItems([t for _, t in self.tops]); q.addWidget(self.top)
-        say("It takes the sharpness off. An edge with no room for it gets less.", q)
+        say("A chamfer removes the sharp edge. If an edge doesn't have enough room, its chamfer will be smaller.", q)
         g = W.QGroupBox("Overhangs"); q = W.QVBoxLayout(g); v.addWidget(g); self.slopes = W.QCheckBox("Add slopes under overhangs"); q.addWidget(self.slopes)
         say("A slope fills in the space under an overhang so it prints without supports. Turn this off if an area has to keep its shape.", q)
         g = W.QGroupBox("Loads"); q = W.QVBoxLayout(g); v.addWidget(g)
-        say("A load is anything that pulls, pushes or bends the part in use: a bag on a hook, a tight screw. If it stretches the plastic across the layers, the print can split there.", q)
-        say("Direction is the way the plastic stretches, often not the way the load pulls. A bag pulls a hook's arm down, but the arm stretches along its length.", q)
+        say("A load is anything that pulls, pushes or bends your part when you use it, such as a bag on a hook or a tight screw. A load that pulls the layers apart can split the print.", q)
+        say("For the direction, enter the way the plastic stretches. This can differ from the way the load pulls. For example, a bag pulls down on a hook's arm, but the arm stretches along its length.", q)
         self.loads = Rows([("What", "a bag hangs on the arm"), ("Direction", "x, y, z"), ("It holds because", "only if it crosses the layers")], "Add a load", self.changed, self.pick_load); q.addWidget(self.loads)
         self.loads_none = line("No loads? Say why", self.changed); q.addWidget(self.loads_none)
-        g = W.QGroupBox("Fits: what goes in or on it"); q = W.QVBoxLayout(g); v.addWidget(g)
-        say("Clearance is the room you leave. Without it, a screw doesn't slide into a hole of its own size.", q)
+        g = W.QGroupBox("Fits: what goes in or on your part"); q = W.QVBoxLayout(g); v.addWidget(g)
+        say("Clearance is the extra space around something that goes in or on your part. For example, a screw needs a hole slightly larger than the screw.", q)
         self.fits = Rows([("What", "M4 screw"), ("Clearance, mm", "0.5"), ("Why", "it slides in")], "Add a fit", self.changed); q.addWidget(self.fits)
         self.fits_none = line("No fits? Say why", self.changed); q.addWidget(self.fits_none); v.addStretch()
         self.shown = next((i for i, (o, _) in enumerate(self.parts) if o.Label == part), 0); self.part.setCurrentIndex(self.shown); self.part.currentIndexChanged.connect(self.switch); self.load(); Gui.Selection.addObserver(self); self.look()
@@ -144,7 +144,7 @@ class NotePanel:
         self.busy = True; o = where.orient(); up = printnote._vec(nf._vector(self.up.text()) or ()); loads = self.stretches()
         self.found = o.order([dict(m, across=o.crossing(loads, m["up"])) for m in self.found]); same = lambda a, b: sum(x * y for x, y in zip(a, b)) > 0.9999
         at = next((i for i, m in enumerate(self.found) if up and same(m["up"], up)), None)
-        self.choice.clear(); self.choice.addItems([("Suggested: " if i == 0 else f"Choice {i + 1}: ") + nf.up_words(m["up"]) for i, m in enumerate(self.found)])
+        self.choice.clear(); self.choice.addItems([("Suggested: " if i == 0 else f"Position {i + 1}: ") + nf.up_words(m["up"]) for i, m in enumerate(self.found)])
         if at is None: self.choice.addItem("Your own: " + nf.up_words(up) if up else "Not chosen yet"); at = len(self.found)
         self.choice.setCurrentIndex(at); m = None
         if up:
@@ -153,7 +153,7 @@ class NotePanel:
         else: self.layers.clear(); self.drawn = None
         self.facts.setText(nf.facts(m, self.found[0] if self.found else None, loads) if m else "")
         if m and self.why.text() in ("", self.auto_why): self.auto_why = o.why(m, loads); self.why.setText(self.auto_why); self.why.setCursorPosition(0)
-        p = printnote.problems(self.note()); big = o.too_big(self.found, m, self.profile.get("height_mm")) if m else ""; self.state.setText((big + "\n" if big else "") + ("Still to fill in:\n" + "\n".join("• " + nf.gap(x)[2] for x in p) if p else "The note is complete.")); self.busy = False
+        p = printnote.problems(self.note()); big = o.too_big(self.found, m, self.profile.get("height_mm")) if m else ""; self.state.setText((nf.position(big) + "\n" if big else "") + ("These entries are still missing:\n" + "\n".join("• " + nf.gap(x)[2] for x in p) if p else "Everything is filled in.")); self.busy = False
 
     def accept(self): nf.save(self.path(), self.note()); return self._close()
     def reject(self): return self._close()
