@@ -44,7 +44,8 @@ from a package manager, Flatpak or Snap.
 2. Click **Print note**. The green sheet is your printer's bed, and the orange lines are layers.
 3. Keep the suggested direction, or choose another one in the list. To use a face of your own, click it on the model, then
    click **Put ... on the bed**.
-4. Choose the chamfer on the top edges: the printer's size, or the same as the bed side.
+4. Choose the chamfer on the top edges: the printer's size, or the same as the bed side. If an area has to keep its shape, turn off
+   **Add slopes under overhangs**.
 5. Add the loads and the fits. The lines at the top say what is still missing.
 6. Click **OK**.
 7. Click **Layers**, and move the slider. **Next layer that hangs** goes to a line that would be printed in air.
@@ -88,6 +89,8 @@ wide as the part that hangs. Then no support is needed there. The slope is only 
 
 - Some places get none: over or in front of a hole, the recess of a screw's head, a bridge held at both ends, or no whole wall beside
   it. If a line hangs too far there, **Print check** says why it got no slope.
+- To add none at all, turn off **Add slopes under overhangs** in the **Print note** panel. Points and chamfers stay. If the project already
+  has slopes from **Apply to project**, they stay there until you click **Renew them**. The exported files have none either way.
 - It knows holes, but not every space that must stay free: a lead, a finger, a part that moves. Look at the exported part.
 - To leave one out, click **Apply to project**, and set **Suppressed** to true for that *Slope*. Each place has its own.
 - Or add an exception to the print note's file, with the front edge of the overhang as the place:

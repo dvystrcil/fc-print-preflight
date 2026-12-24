@@ -22,7 +22,8 @@ def plan(sh, up, note, profile, off=None):
     near = lambda p, q: V(*p).distanceToPoint(V(*q)) < 0.05
     skip = lambda ctr, a, r: pn.excepted(ex, "bore", tuple(ctr)) or not any(near(q, tuple(ctr)) and abs(s - r) < 0.02 for q, s in need)
     new, rep = td.teardrop(sh, up, exclude=skip, **t)
-    new, slopes, hangs = sl.slope(new, up, profile, lambda at: pn.excepted(ex, "slope", tuple(at)) or is_off(off, "slope", tuple(at)))
+    slopes, hangs = [], []
+    if pn.slopes(note): new, slopes, hangs = sl.slope(new, up, profile, lambda at: pn.excepted(ex, "slope", tuple(at)) or is_off(off, "slope", tuple(at)))
     def leave(e, kind):
         inf = pc._edge_info(new, e)
         return (inf is not None and inf[5] <= pc.BLUNT_DEG) or pn.excepted(ex, "bed", tuple(pc._midv(e))) or is_off(off, kind, tuple(pc._midv(e)))

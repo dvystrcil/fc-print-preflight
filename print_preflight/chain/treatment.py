@@ -73,7 +73,7 @@ def made_from(sh, note, profile):
     """what a treatment depends on, as numbers that can be compared"""
     s = _solid(sh); m = s.MatrixOfInertia.A; c = s.CenterOfMass if hasattr(s, "CenterOfMass") else s.CenterOfGravity
     return json.loads(json.dumps(dict(shape=[s.Volume, s.Area, c.x, c.y, c.z] + [m[i] for i in (0, 1, 2, 5, 6, 10)],
-                                      note=[[float(x) for x in note["up"]], pn.top_chamfer(note, profile)[0], [e for e in note.get("exceptions", []) if e.get("rule") in ("bed", "bore", "slope")]],
+                                      note=[[float(x) for x in note["up"]], pn.top_chamfer(note, profile)[0], [e for e in note.get("exceptions", []) if e.get("rule") in ("bed", "bore", "slope")]] + ([] if pn.slopes(note) else ["no slopes"]),      # only then: older marks have no such entry
                                       printer=[profile["chamfer"], {k: v for k, v in profile["teardrop"].items() if not k.startswith("_")}] + ([profile["slope"]] if "slope" in profile else []))))
 
 
@@ -120,7 +120,7 @@ def settle(doc, parts, note_of, profile):
         if not bad and note is not None:
             try:
                 stale = changed(r["input"], made_from(o.Shape, note, profile))
-                if min(mark(f).get("v", 1) for f in ours(o)) < 2 and slope.slope(o.Shape, V(*note["up"]), profile)[1]: stale.append("this version adds slopes under what hangs")
+                if min(mark(f).get("v", 1) for f in ours(o)) < 2 and pn.slopes(note) and slope.slope(o.Shape, V(*note["up"]), profile)[1]: stale.append("this version adds slopes under what hangs")
             except (KeyError, TypeError, ValueError): pass         # an unfinished note: the check names that
         if "the shape changed" not in stale: r["edited"] += r["repicked"]
         hand = _by_hand(r)

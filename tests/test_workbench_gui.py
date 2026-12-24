@@ -267,6 +267,10 @@ class Window(unittest.TestCase):
         next(b for b in Gui.getMainWindow().findChildren(W.QPushButton) if b.isVisible() and b.text().replace("&", "") == "OK").click(); spin(60)
         heads = [l.text() for l in Gui.getMainWindow().findChildren(W.QLabel) if l.isVisible()]; self.assertIn("Findings: none", heads); self.assertFalse([b for b in Gui.getMainWindow().findChildren(W.QPushButton) if b.isVisible() and b.text() == "Open the Print note panel"]); shot("12-back-in-check")
 
+    def test_the_slopes_are_a_choice_in_the_note(self):
+        shutil.copy(os.path.join(EX, "wall-hook.print.json"), self.note); first = where.chain().pn.load(self.note); p = notepanel.NotePanel(self.doc); Gui.Control.showDialog(p); spin(); self.assertTrue(p.slopes.isChecked()); self.assertEqual(p.slopes.text(), "Add slopes under overhangs"); self.assertLessEqual(p.form.minimumSizeHint().width(), 320)
+        p.slopes.click(); spin(5); shot("33-slopes-off"); p.accept(); self.assertIs(where.chain().pn.load(self.note)["slopes"], False); p = notepanel.NotePanel(self.doc); Gui.Control.showDialog(p); spin(5); self.assertFalse(p.slopes.isChecked()); p.slopes.click(); p.accept(); self.assertEqual(where.chain().pn.load(self.note), first)
+
     def test_the_support_question_is_there_only_when_something_hangs(self):
         shutil.copy(os.path.join(EX, "wall-hook.print.json"), self.note); c = checkpanel.CheckPanel(self.doc); Gui.Control.showDialog(c); spin(); self.assertFalse(c.hold.isVisible()); self.assertEqual(c.choices, {}); c.reject(); spin(5)
         d = App.newDocument("arm"); path = os.path.join(self.t.name, "arm.FCStd"); note = os.path.join(self.t.name, "arm.print.json"); out = os.path.join(self.t.name, "arm-print"); self.addCleanup(lambda: App.closeDocument(d.Name))

@@ -42,7 +42,7 @@ def form(note):
     rows = lambda key, f: [f(r) for r in note[key]] if isinstance(note.get(key), list) else []
     none = lambda key: note[key] if isinstance(note.get(key), str) else ""
     num = lambda x: f"{x:g}" if isinstance(x, (int, float)) else ""
-    return dict(top="bed" if note.get("top_chamfer") == "bed" else "printer", up=vector_text(note.get("up")), why_up=note.get("why_up", ""),
+    return dict(top="bed" if note.get("top_chamfer") == "bed" else "printer", slopes=note.get("slopes") is not False, up=vector_text(note.get("up")), why_up=note.get("why_up", ""),
                 loads=rows("loads", lambda r: (r.get("what", ""), vector_text(r.get("stretch")), r.get("accepted", ""))), loads_none=none("loads"),
                 fits=rows("fits", lambda r: (r.get("what", ""), num(r.get("clearance")), r.get("why", ""))), fits_none=none("fits"))
 
@@ -56,7 +56,8 @@ def build(f, old):
         if accepted.strip(): r["accepted"] = accepted.strip()
         loads.append(r)
     fits = [dict(what=w.strip(), clearance=_number(c), why=y.strip()) for w, c, y in f["fits"] if w.strip() or c.strip() or y.strip()]
-    old = {k: v for k, v in old.items() if k != "top_chamfer" or v == "printer"}           # the printer's size is the default: it needs no line
+    old = {k: v for k, v in old.items() if k != "slopes" and (k != "top_chamfer" or v == "printer")}           # the printer's size and slopes are the default: they need no line
+    if not f.get("slopes", True): old["slopes"] = False
     if f.get("top") == "bed": old["top_chamfer"] = "bed"
     return dict(old, up=_vector(f["up"]), why_up=f["why_up"].strip(), loads=loads or f["loads_none"].strip(), fits=fits or f["fits_none"].strip(),
                 exceptions=old.get("exceptions", []))
@@ -129,6 +130,7 @@ def gap(text):
         return "missing", field, "A fit has no name. Write what goes in or on the part." if "no `what`" in rest else FITS
     if field == "top_chamfer": return "missing", FIELDS[3], "Top edges: choose a size in the form."
     if field == "support": return "missing", FIELDS[4], 'The support choice in the note\'s file isn\'t one I know. Write "slicer", or take the line out.'
+    if field == "slopes": return "missing", FIELDS[4], 'The slopes line in the note\'s file isn\'t one I know. Write false, or take the line out.'
     if field == "exceptions": return "missing", field, "An exception in the note's file isn't complete. It needs a rule, a place and a reason."
     return "problem", "", text
 
@@ -151,6 +153,7 @@ def _said(say):
     """what the chain says to do about one finding, in the panel's words"""
     m = re.fullmatch(r"It got no slope: (.+)\. Change the drawing there, or use a support\.", say)
     if m: return f"A slope couldn't be added here because {NO_SLOPE.get(m[1], m[1])}. Change the drawing here, or use a support."
+    if say.startswith("Slopes are turned off in the print note."): return "Slopes are turned off in the Print note panel. Change the drawing here, or use a support."
     return "Turn on supports in your slicer for this area." if say == "Turn on supports in your slicer for this place." else say
 
 

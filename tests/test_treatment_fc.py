@@ -132,6 +132,18 @@ class Treat(unittest.TestCase):
         self.arms(); self.apply(PLAIN); whole = self.b.Shape.Volume; self.f("Slope 2").Suppressed = True; self.doc.recompute(); r = self.chain(PLAIN); self.assertIn("Slope 2 is switched off", self.said(r)); self.assertEqual(r["prepared"]["slopes"], 1); self.assertLess(r["measured"]["volume"], whole - 50)
         self.apply(PLAIN); self.assertEqual([o.Label for o in self.b.Group if getattr(o, "Suppressed", False)], ["Slope 2"]); self.same(r, self.chain(PLAIN))
 
+    def test_slopes_turned_off_later_leave_the_project_until_it_is_renewed(self):
+        """never without a word: the project keeps its slopes and is out of date; a renewal takes them out, and the box on again brings them back"""
+        v = self.arms(); no = dict(PLAIN, slopes=False); self.apply(PLAIN); had = self.solids(); whole = self.b.Shape.Volume; r = self.chain(no); self.assertIn("the print note changed", self.said(r)); self.assertNotIn("slopes", r["prepared"]); self.assertLess(r["measured"]["volume"], v)
+        self.assertEqual(tr.look(self.b, no, PROFILE)["stale"], ["the print note changed"]); self.assertEqual((self.solids(), self.b.Shape.Volume), (had, whole))
+        self.apply(no); self.assertFalse([n for n in self.solids() if n.startswith("Slope")]); self.assertIn("Bed chamfer", self.solids()); q = self.chain(no); self.assertEqual(self.said(q), ""); self.assertAlmostEqual(self.b.Shape.Volume, r["measured"]["volume"], 2)
+        self.apply(PLAIN); self.assertEqual(self.solids(), had); self.assertAlmostEqual(self.b.Shape.Volume, whole, 6)
+
+    def test_an_old_treatment_without_slopes_is_up_to_date_when_they_are_turned_off(self):
+        no = dict(PLAIN, slopes=False); self.arms(); self.apply(no)
+        for o in tr.ours(self.b): setattr(o, tr.PROP, json.dumps(dict(tr.mark(o), v=1)))
+        self.assertEqual(self.said(self.chain(no)), "")
+
     def test_a_project_from_before_there_were_slopes_is_out_of_date_only_when_it_needs_one(self):
         def old():
             for o in tr.ours(self.b): setattr(o, tr.PROP, json.dumps(dict(tr.mark(o), v=1)))

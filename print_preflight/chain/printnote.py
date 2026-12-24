@@ -10,6 +10,7 @@
 #    "fits": [{"what": "...", "clearance": 0.2, "why": "..."}],      mm, total (negative: a press fit)
 #    "top_chamfer": "bed",                     the edges that face up: "bed" gives them the bed side's size, "printer" (or no
 #                                              such line) the printer's own
+#    "slopes": false,                          no slopes under what hangs, for a part that has to keep its shape. No such line: they are added
 #    "support": "slicer",                      your slicer supports what still hangs after the treatments: "starts in mid-air" is a
 #                                              warning then. No such line: not decided. Every place is listed either way
 #    "exceptions": [{"rule": "bed|bore|slope|wall|air|layer", "at": [x, y, z], "why": "...", "within": 1.0}]}
@@ -67,6 +68,7 @@ def problems(note):
         if isinstance(r.get("clearance"), bool) or not isinstance(r.get("clearance"), (int, float)): out.append(f"fits: {name}: `clearance` is missing (mm)")
         if not _said(r.get("why")): out.append(f"fits: {name}: `why` is missing")
     if note.get("top_chamfer", TOPS[0]) not in TOPS: out.append(f"top_chamfer: must be one of {', '.join(TOPS)}, not {note['top_chamfer']!r}")
+    if note.get("slopes", False) is not False: out.append(f"slopes: must be false, or leave the line out, not {note['slopes']!r}")
     if "support" in note and note["support"] not in SUPPORTS: out.append(f"support: must be {' or '.join(SUPPORTS)}, or leave the line out, not {note['support']!r}")
     for r in note.get("exceptions", []):
         if r.get("rule") not in RULES: out.append(f"exceptions: rule must be one of {', '.join(RULES)}, not {r.get('rule')!r}")
@@ -80,6 +82,11 @@ def problems(note):
 def top_chamfer(note, profile):
     """(the choice, mm) for the edges that face up. A choice it doesn't know counts as the printer's; problems() names it"""
     c = profile["chamfer"]; return ("bed", float(c["first_layer"])) if note.get("top_chamfer") == "bed" else ("printer", float(c["top"]))
+
+
+def slopes(note):
+    """does the part get slopes under what hangs? Only a plain false says no; problems() names anything else"""
+    return note.get("slopes") is not False
 
 
 def excepted(note, rule, at):

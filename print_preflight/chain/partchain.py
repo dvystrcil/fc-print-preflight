@@ -85,6 +85,7 @@ def one(o, history, label, note, profile, out, name, own=None):
     for f in r["warns"]:                                          # why nothing was built up to it
         q = min((q for q in work.get("left", []) if f["rule"] == "air" and V(*q["at"]).distanceToPoint(V(*f["at"])) < q["far"] + 2), key=lambda q: V(*q["at"]).distanceToPoint(V(*f["at"])), default=None)
         if q: f["say"] = f"It got no slope: {q['why']}. Change the drawing there, or use a support."
+        elif f["rule"] == "air" and not pn.slopes(note) and "by_hand" not in r["prepared"]: f["say"] = "Slopes are turned off in the print note. Change the drawing there, or use a support."
     pl = as_printed(new, up); done = new.copy(); done.Placement = pl.multiply(done.Placement); b = done.optimalBoundingBox()
     r["measured"] = dict(volume=round(done.Volume, 3), area=round(done.Area, 3), size=[round(x, 3) for x in (b.XLength, b.YLength, b.ZLength)])
     bed = [float(x) for x in profile.get("bed_mm") or []]

@@ -108,6 +108,7 @@ class Support(unittest.TestCase):
     def test_only_a_known_choice(self):
         n = {"up": [0, 0, 1], "why_up": "a", "loads": "none: a", "fits": "none: a"}
         self.assertEqual(pn.problems(n), []); self.assertEqual(pn.problems(dict(n, support="slicer")), []); self.assertIn("support", " ".join(pn.problems(dict(n, support="magic"))))
+        self.assertTrue(pn.slopes(n)); self.assertFalse(pn.slopes(dict(n, slopes=False))); self.assertEqual(pn.problems(dict(n, slopes=False)), []); self.assertIn("slopes", " ".join(pn.problems(dict(n, slopes="no")))); self.assertTrue(pn.slopes(dict(n, slopes="no")))
 
 
 if __name__ == "__main__": unittest.main(verbosity=1)

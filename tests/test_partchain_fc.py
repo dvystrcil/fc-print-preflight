@@ -126,6 +126,16 @@ class Chain(unittest.TestCase):
         self.assertFalse([f for f in r["warns"] if f["rule"] == "air"]); self.assertIn("1 slopes", "\n".join(ch.report([r])))
         r, = self.go(self.solid("h.FCStd", s.cut(Part.makeCylinder(2, 20, V(10, 20, 20))))); self.assertNotIn("slopes", r["prepared"]); f = [f for f in r["warns"] if f["rule"] == "air"][0]; self.assertIn("a slope would close a hole", f["say"])
 
+    def test_slopes_turned_off_leave_the_part_as_drawn(self):
+        """the points and chamfers stay, and the finding doesn't say that a slope couldn't be added"""
+        s = Part.makeBox(6, 40, 40).fuse(Part.makeBox(9, 12, 6, V(5, 14, 25))).cut(Part.makeCylinder(2.5, 20, V(-5, 8, 15), V(1, 0, 0))).removeSplitter(); p = self.solid("g.FCStd", s); on, = self.go(p); off, = self.go(p, lambda l, o: dict(NOTE, slopes=False)); air = lambda r: [f for f in r["warns"] if f["rule"] == "air"]
+        self.assertEqual((on["prepared"]["slopes"], off["result"]), (1, "OK"), self.text(off)); self.assertNotIn("slopes", off["prepared"]); self.assertEqual(off["prepared"]["points"], 1); self.assertGreater(off["prepared"]["bed_chamfers"], 0); self.assertLess(off["measured"]["volume"], off["drawn_volume"])
+        self.assertTrue(air(off)); self.assertEqual({f["say"] for f in air(off)}, {"Slopes are turned off in the print note. Change the drawing there, or use a support."})
+        both, = self.go(p, lambda l, o: dict(NOTE, slopes=False, support="slicer")); self.assertEqual({f["say"] for f in air(both)}, {"Turn on supports in your slicer for this place."}); self.assertEqual(both["stl_sha256"], off["stl_sha256"])
+
+    def test_the_slopes_choice_changes_nothing_where_nothing_hangs(self):
+        p = bracket(self.at("b.FCStd")); a, = self.go(p); b, = self.go(p, lambda l, o: dict(NOTE, slopes=False)); a.pop("note"); b.pop("note"); self.assertEqual(a, b)
+
 
 try: ok = unittest.TextTestRunner(stream=sys.stdout, verbosity=1).run(unittest.defaultTestLoader.loadTestsFromTestCase(Chain)).wasSuccessful()
 except Exception: traceback.print_exc(file=sys.stdout); ok = False
