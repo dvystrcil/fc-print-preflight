@@ -9,7 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() els
 sys.path.insert(0, os.path.join(HERE, ".."))
 import FreeCAD, Part
 from print_preflight import printer
-from print_preflight.chain import layers, prepare as pr, slope as sl
+from print_preflight.chain import layers, prepare as pr, printcheck as pk, slope as sl
 
 V = FreeCAD.Vector; Z = V(0, 0, 1); T60 = math.tan(math.radians(60))
 PROFILE = printer.profile(printer.START)
@@ -34,6 +34,15 @@ class Slopes(unittest.TestCase):
 
     def test_a_low_arm_gets_a_slope_that_stands_on_the_bed(self):
         new, _ = self.one(join(WALL, arm(z=6)), (8 + 8 - 6 / T60) / 2 * 6 * 10); self.assertAlmostEqual(new.BoundBox.ZMin, 0, 6)
+
+    def test_a_slope_on_the_bed_passes_the_check_whichever_way_the_part_lies(self):
+        """it meets the bed at 60 degrees exactly, the limit for a chamfer: the last digit decided, and the check refused the chamfer it then got (the owner's tree holder, on its sloped top)"""
+        s = join(WALL, arm(z=6)); bad = {}
+        for deg in range(0, 180, 7):
+            turn = FreeCAD.Rotation(V(0.3, 1, 0.2), deg); t = s.copy(); t.Placement = FreeCAD.Placement(V(), turn); up = turn.multVec(Z); note = dict(NOTE, up=list(up)); new, did = pr.prepare(t, up, note, PROFILE); self.assertEqual(did["slopes"], 1)
+            f = [f["text"] for f in pk.check(new, note, PROFILE)["fails"] if f["rule"] == "bed"]
+            if f: bad[deg] = f
+        self.assertEqual(bad, {})
 
     def test_a_round_standoff_gets_one_as_wide_as_the_standoff(self):
         """like the owner's chin: straight down from its widest place"""

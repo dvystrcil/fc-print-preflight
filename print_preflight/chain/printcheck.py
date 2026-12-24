@@ -51,7 +51,7 @@ def bed(sh, up, size):
                 continue
             f1, f2, _, _, convex, ang = inf
             if not convex or pc.is_bore(f1) or pc.is_bore(f2): continue
-            if ang > 60: out.append(("sharp", at, min(pc.NARROW_FRAC * min(pc._width(f1), pc._width(f2)), pc.STUB_FRAC * e.Length) >= size)); continue
+            if ang > pc.BLUNT_DEG: out.append(("sharp", at, min(pc.NARROW_FRAC * min(pc._width(f1), pc._width(f2)), pc.STUB_FRAC * e.Length) >= size)); continue
             if ang < 30: out.append(("rounded, not chamfered", at, True)); continue
             g = f2 if f1.isSame(f) else f1
             h = max(p.dot(up) for x in g.Edges for p in _along(x)) - lo

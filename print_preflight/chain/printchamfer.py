@@ -35,6 +35,8 @@
 import FreeCAD, Part, math, os
 
 SHARP_DEG = 30.0           # faces meeting at more than this (normals apart) make an edge worth chamfering
+BLUNT_DEG = 60.1           # an outside edge no sharper than this needs no chamfer. A slope (slope.py) meets the bed at exactly 60:
+                           # without the 0.1, the last digit decided, and the check then refused the chamfer it got
 NARROW_FRAC = 0.3          # an edge's chamfer <= this x its narrower face's width
 STUB_FRAC = 0.5            # and <= this x the edge's own length: OCC segfaulted (a crash, not an exception) on a 1.0 mm
                            # chamfer of a 0.5 mm stub whose end an earlier edge break had already cut (lite-88 slot 5)
@@ -241,5 +243,5 @@ def sharp_edges(shape, up, skip=()):
             if key in seen or key in skip: continue
             seen.add(key)
             inf = _edge_info(shape, e)
-            if inf and inf[4] and inf[5] > 60.0 and not (is_bore(inf[0]) or is_bore(inf[1])): out.append(key)
+            if inf and inf[4] and inf[5] > BLUNT_DEG and not (is_bore(inf[0]) or is_bore(inf[1])): out.append(key)
     return out

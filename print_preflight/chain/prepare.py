@@ -25,7 +25,7 @@ def plan(sh, up, note, profile, off=None):
     new, slopes, hangs = sl.slope(new, up, profile, lambda at: pn.excepted(ex, "slope", tuple(at)) or is_off(off, "slope", tuple(at)))
     def leave(e, kind):
         inf = pc._edge_info(new, e)
-        return (inf is not None and inf[5] <= 60) or pn.excepted(ex, "bed", tuple(pc._midv(e))) or is_off(off, kind, tuple(pc._midv(e)))
+        return (inf is not None and inf[5] <= pc.BLUNT_DEG) or pn.excepted(ex, "bed", tuple(pc._midv(e))) or is_off(off, kind, tuple(pc._midv(e)))
     choice, top = pn.top_chamfer(note, profile)
     out, info = pc.chamfer(new, up, float(c["first_layer"]), top, float(c["top_step"]), leave=leave, exact=choice == "bed")
     did = dict(points=len(need) - sum(pn.excepted(ex, "bore", q) for q, _ in need), bed_chamfers=info["bottom"], top_chamfers=info["top"],
