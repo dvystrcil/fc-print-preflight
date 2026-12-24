@@ -247,6 +247,36 @@ class Window(unittest.TestCase):
         for l in p.form.findChildren(W.QLabel):
             if l.isVisible() and l.text(): self.assertTrue(l.wordWrap()); self.assertGreaterEqual(l.height() + 2, l.heightForWidth(l.width()), l.text())
 
+    def test_a_theme_with_space_round_its_lines_cuts_nothing_off(self):
+        """OpenTheme gives every line of a list a margin, a padding and a border, and draws it in a heavier font than Qt measures it in. The texts of the findings ended in "..." there (2026-12-24)"""
+        app = W.QApplication.instance(); had = app.styleSheet(); self.addCleanup(app.setStyleSheet, had); app.setStyleSheet(had + "\nQListView::item { margin: 2px 0px; padding: 1px 2px; border: 1px solid transparent; }\nQListView { font-weight: 700; }")
+        d = App.newDocument("arm"); self.addCleanup(lambda: App.closeDocument(d.Name)); s = Part.makeBox(10, 10, 30).fuse(Part.makeBox(10, 10, 5, V(10, 0, 15))).fuse(Part.makeBox(4, 10, 8, V(16, 0, 8))).removeSplitter()
+        d.addObject("Part::Feature", "Arm").Shape = s; d.recompute(); d.saveAs(os.path.join(self.t.name, "arm.FCStd")); noteform.save(os.path.join(self.t.name, "arm.print.json"), {"up": [0, 0, 1], "why_up": "a test", "loads": "none: a test", "fits": "none: a test"})
+        p = checkpanel.CheckPanel(d); Gui.Control.showDialog(p); spin(); self.assertGreater(p.list.count(), 3); shot("19-check-spaced-theme")
+        cut = []
+        p.list.setFixedHeight(260)
+        for wide in range(270, 431, 4):                        # a line that just fits, or just doesn't: it takes many widths to meet one
+            p.list.setFixedWidth(wide); spin(3)
+            for i in range(p.list.count()):
+                p.list.scrollToItem(p.list.item(i)); spin(1); r = p.list.visualItemRect(p.list.item(i))
+                have = self.lines(p, r); pic = p.list.viewport().grab(r)
+                if have < self.lines_with_room(p, i, r): cut.append((wide, i)); pic.save(os.path.join(SHOTS, f"cut-{wide}-{i}.png"))
+        shot("19-check-spaced-theme-narrow"); self.assertEqual(cut, [], "(width, line of the list)")
+        p.reject()
+
+    def lines(self, p, r):
+        """how many lines of text stand in this part of the list"""
+        i = p.list.viewport().grab(r.adjusted(24, 0, -2, 0)).toImage(); back = i.pixelColor(i.width() - 1, i.height() // 2).lightness(); full = [any(abs(i.pixelColor(x, y).lightness() - back) > 60 for x in range(i.width())) for y in range(i.height())]
+        rows, y = 0, 0
+        while y < len(full):
+            if full[y]: rows += 1; y += p.list.fontMetrics().lineSpacing() - 3
+            y += 1
+        return rows
+
+    def lines_with_room(self, p, i, r):
+        """how many lines the same text takes when its row is higher than it can need"""
+        it = p.list.item(i); it.setSizeHint(QtCore.QSize(r.width(), r.height() + 60)); spin(2); p.list.scrollToItem(it); spin(1); n = self.lines(p, p.list.visualItemRect(it)); it.setData(QtCore.Qt.SizeHintRole, None); spin(2); return n
+
     def contrast(self, p, row):
         """the WCAG contrast between a list line's background (its commonest colour) and its text; 4.5 is the least that reads well"""
         from collections import Counter

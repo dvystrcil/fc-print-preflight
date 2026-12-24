@@ -51,6 +51,19 @@ def open_note(doc, part, back):
     QtCore.QTimer.singleShot(0, go)
 
 
+class _Room(W.QStyledItemDelegate):
+    """keeps enough height for a line's whole text. A theme can put space round it and draw it in a heavier font than Qt measures it in;
+    then the text wraps once more than Qt kept room for, and ends in "..." """
+
+    def sizeHint(self, option, index):
+        s = super().sizeHint(option, index); f = QtGui.QFont(option.font); f.setBold(True); n = 0
+        for part in str(index.data()).split("\n"):
+            t = QtGui.QTextLayout(part, f); t.beginLayout()
+            while (l := t.createLine()).isValid(): l.setLineWidth(max(option.rect.width() - 40, 40)); n += 1      # 40: the coloured square, and a theme's space
+            t.endLayout()
+        return QtCore.QSize(s.width(), max(s.height(), n * QtGui.QFontMetrics(f).lineSpacing() + 12))
+
+
 class CheckPanel:
     WHAT = "Print check finds places on your part that may not print well. It uses the settings you chose in the About your part panel. This will not alter your part."
 
@@ -63,7 +76,7 @@ class CheckPanel:
         what = label(); what.setText(self.WHAT); v.addWidget(what); self.head = label(True); v.addWidget(self.head)
         # one plain column that wraps: no table, because its headings can't be read in every theme and its cells cut the text off
         self.list = W.QListWidget(); self.list.setWordWrap(True); self.list.setTextElideMode(QtCore.Qt.ElideNone); self.list.setResizeMode(W.QListView.Adjust); self.list.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
-        self.list.setSpacing(2)
+        self.list.setSpacing(2); self.room = _Room(self.list); self.list.setItemDelegate(self.room)
         self.list.setStyleSheet("QListWidget::item:selected { background: #1f5fa8; color: white; }")      # a theme's own can be white on pale blue
         self.list.setMinimumHeight(220); self.list.currentRowChanged.connect(self.pick); v.addWidget(self.list)
         self.key = label(); self.key.setText("Click a finding to see it on the model. Red findings need a fix. Orange findings are for you to judge."); v.addWidget(self.key)
