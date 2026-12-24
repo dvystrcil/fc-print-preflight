@@ -23,6 +23,7 @@ from . import floating, layers, meshcheck, orient, prepare as pr, printcheck as 
 
 V = FreeCAD.Vector
 prepare, rebuild = pr.prepare, tr.rebuild
+BUILD = ": build the part up to it"
 FACET_DEG, FACET_EDGES = (1.0, 25.0), 12      # flat faces meeting this gently, this many times: a curve cut into facets
 
 
@@ -100,7 +101,10 @@ def one(o, history, label, note, profile, out, name, own=None):
     back = pl.inverse(); pts, tris = mesh.Topology
     for z, (x0, x1, y0, y1), _n in floating.floating_starts([tuple(p) for p in pts], tris):
         at = tuple(round(c, 2) for c in back.multVec(V((x0 + x1) / 2, (y0 + y1) / 2, z)))
-        if not pn.excepted(note, "air", at): r["fails"].append(_f("air", f"starts in mid-air, {z:.1f} above the bed: build the part up to it", at))
+        if not pn.excepted(note, "air", at): r["fails"].append(_f("air", f"starts in mid-air, {z:.1f} above the bed{BUILD}", at))
+    if note.get("support") == "slicer":      # what still hangs is the slicer's: said, but no fault. No other rule changes
+        air = [f for k in ("warns", "fails") for f in r[k] if f["rule"] == "air"]; r["fails"] = [f for f in r["fails"] if f not in air]
+        r["warns"] = [f for f in r["warns"] if f not in air] + [dict(f, text=f["text"].replace(BUILD, ""), say="Turn on supports in your slicer for this place.") for f in air]
     r["fails"] = [dict(f, at=list(f["at"]) if f.get("at") else None) for f in r["fails"]]; r["warns"] = [dict(f, at=list(f["at"]) if f.get("at") else None) for f in r["warns"]]
     r["stl_sha256"] = _sha(stl); r["result"] = "FAILED" if r["fails"] else "OK"
     return r

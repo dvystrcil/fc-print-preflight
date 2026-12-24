@@ -109,6 +109,17 @@ class Chain(unittest.TestCase):
         at = next(f["at"] for f in r["fails"] if f["rule"] == "air")
         r, = self.go(p, lambda l, o: dict(NOTE, exceptions=[dict(rule="air", at=at, why="a break-off support", within=3)])); self.assertNotIn("air", self.text(r))
 
+    def test_the_slicers_support_makes_what_hangs_a_warning_and_nothing_else(self):
+        s = Part.makeBox(10, 10, 30).fuse(Part.makeBox(10, 10, 5, V(10, 0, 15))).fuse(Part.makeBox(4, 10, 8, V(16, 0, 8))).removeSplitter(); p = self.solid("a.FCStd", s); mine = lambda l, o: dict(NOTE, support="slicer")
+        a, = self.go(p); b, = self.go(p, mine); air = lambda r, k: [f for f in r[k] if f["rule"] == "air"]; rest = lambda r: [f for k in ("fails", "warns") for f in r[k] if f["rule"] != "air"]
+        self.assertEqual((a["result"], b["result"]), ("FAILED", "OK"), self.text(b)); self.assertTrue(air(a, "fails")); self.assertFalse(air(b, "fails")); self.assertEqual(rest(a), rest(b))
+        self.assertEqual(sorted(f["at"] for k in ("fails", "warns") for f in air(a, k)), sorted(f["at"] for f in air(b, "warns"))); self.assertTrue(all("your slicer" in f["say"] and "build" not in f["text"] for f in air(b, "warns")))
+        self.assertEqual({k: a[k] for k in ("stl_sha256", "prepared", "measured")}, {k: b[k] for k in ("stl_sha256", "prepared", "measured")})          # the same part
+        t = self.solid("t.FCStd", s.fuse(Part.makeBox(0.3, 10, 5, V(0, 0, 30))).removeSplitter()); r, = self.go(t, mine); self.assertIn("wall", self.text(r)); self.assertEqual(r["result"], "FAILED")
+
+    def test_the_choice_changes_nothing_where_nothing_hangs(self):
+        p = bracket(self.at("b.FCStd")); a, = self.go(p); b, = self.go(p, lambda l, o: dict(NOTE, support="slicer")); a.pop("note"); b.pop("note"); self.assertEqual(a, b)
+
 
     def test_an_arm_gets_its_slope_and_a_place_without_one_says_why(self):
         s = Part.makeBox(6, 40, 40).fuse(Part.makeBox(9, 12, 6, V(5, 14, 25))).removeSplitter(); r, = self.go(self.solid("g.FCStd", s)); self.assertEqual((r["result"], r["prepared"]["slopes"]), ("OK", 1), self.text(r)); self.assertGreater(r["measured"]["volume"], r["drawn_volume"])

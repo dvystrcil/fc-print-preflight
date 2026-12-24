@@ -10,12 +10,15 @@
 #    "fits": [{"what": "...", "clearance": 0.2, "why": "..."}],      mm, total (negative: a press fit)
 #    "top_chamfer": "bed",                     the edges that face up: "bed" gives them the bed side's size, "printer" (or no
 #                                              such line) the printer's own
+#    "support": "slicer",                      your slicer supports what still hangs after the treatments: "starts in mid-air" is a
+#                                              warning then. No such line: not decided. Every place is listed either way
 #    "exceptions": [{"rule": "bed|bore|slope|wall|air|layer", "at": [x, y, z], "why": "...", "within": 1.0}]}
 # loads and fits may be a sentence instead of a list when there are none ("none: a cover, nothing pushes on it").
 import json, math
 
 RULES = ("bed", "bore", "slope", "wall", "air", "layer")
 TOPS = ("printer", "bed")
+SUPPORTS = ("slicer",)
 ACROSS_DEG = 45.0          # a stretch closer than this to `up` pulls the layers apart more than it runs along them
 
 
@@ -64,6 +67,7 @@ def problems(note):
         if isinstance(r.get("clearance"), bool) or not isinstance(r.get("clearance"), (int, float)): out.append(f"fits: {name}: `clearance` is missing (mm)")
         if not _said(r.get("why")): out.append(f"fits: {name}: `why` is missing")
     if note.get("top_chamfer", TOPS[0]) not in TOPS: out.append(f"top_chamfer: must be one of {', '.join(TOPS)}, not {note['top_chamfer']!r}")
+    if "support" in note and note["support"] not in SUPPORTS: out.append(f"support: must be {' or '.join(SUPPORTS)}, or leave the line out, not {note['support']!r}")
     for r in note.get("exceptions", []):
         if r.get("rule") not in RULES: out.append(f"exceptions: rule must be one of {', '.join(RULES)}, not {r.get('rule')!r}")
         try: ok = len([float(c) for c in r["at"]]) == 3

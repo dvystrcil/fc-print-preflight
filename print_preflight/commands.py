@@ -42,7 +42,7 @@ class Note(_Command):
 
 
 class Check(_Command):
-    def GetResources(self): return dict(MenuText="Check", Pixmap=where.icon("check"), ToolTip="Check the part against the print rules, and show each problem on the model")
+    def GetResources(self): return dict(MenuText="Print check", Pixmap=where.icon("check"), ToolTip="Find places on your part that may not print well, and see them on the model")
 
     def panel(self, doc):
         from .checkpanel import CheckPanel
@@ -58,7 +58,7 @@ class Apply(_Command):
 
 
 class Export(_Command):
-    def GetResources(self): return dict(MenuText="Prepare and export", Pixmap=where.icon("export"), ToolTip="Add the points, slopes and print chamfers, check the part, and write its STL, STEP and receipt")
+    def GetResources(self): return dict(MenuText="Prepare and export", Pixmap=where.icon("export"), ToolTip="Create the files for your slicer: an STL, a STEP file and a receipt")
 
     def panel(self, doc):
         from .exportpanel import ExportPanel

@@ -37,36 +37,36 @@ class ExportPanel:
         self.doc = doc; self.tmp = None; self.form = W.QWidget(); self.form.setWindowTitle("Prepare and export"); v = W.QVBoxLayout(self.form)
         def text(): l = label(); v.addWidget(l); return l
         def button(name, f): b = W.QPushButton(name); b.clicked.connect(lambda *_: f()); v.addWidget(b); return b
-        text().setText("Makes the files for your slicer. It adds small chamfers and points that help the part print, checks the part, and writes an STL turned the way it prints, a STEP, and a receipt that says what was checked. Your sketches stay as they are.")
-        self.go = button("", self.run); self.state = text(); self.anyway = button("Write the files anyway", self.write); self.anyway.hide()
-        self.note = button("Open the print note", lambda: open_note(doc, self.part, ExportPanel)); self.note.hide(); self.part = None
+        text().setText("Prepare and export creates the files for your slicer. It adds hole points, slopes and chamfers to a copy of your part, checks the result, then saves an STL, a STEP file and a receipt. Your sketches don't change.")
+        self.go = button("", self.run); self.state = text(); self.anyway = button("Save the files anyway", self.write); self.anyway.hide()
+        self.note = button("Open the Print note panel", lambda: open_note(doc, self.part, ExportPanel)); self.note.hide(); self.part = None
         self.folder = button("Open the folder", lambda: QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(folder(doc)))); self.printer = text(); v.addStretch(); self.look()
 
     def look(self):
-        p = where.profile(); self.printer.setText(f"Printer's numbers: {os.path.basename(p)}. To change them: Check, then Printer..."); self.printer.setToolTip(p); self.folder.setEnabled(os.path.isdir(folder(self.doc)))
-        self.go.setText("Save the project, and make the files" if Gui.getDocument(self.doc.Name).Modified else "Make the files")
+        p = where.profile(); self.printer.setText(f"Printer settings: {os.path.basename(p)}. To change them, open Print check and click Printer..."); self.printer.setToolTip(p); self.folder.setEnabled(os.path.isdir(folder(self.doc)))
+        self.go.setText("Save the project and create the files" if Gui.getDocument(self.doc.Name).Modified else "Create the files")
 
     def run(self):
         self.drop(); self.anyway.hide(); self.note.hide(); self.receipts = []; W.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
         try:
             if Gui.getDocument(self.doc.Name).Modified: self.doc.save(); Gui.getDocument(self.doc.Name).Modified = False
             self.tmp = tempfile.TemporaryDirectory(prefix="print-preflight-"); self.receipts, self.made = make(self.doc, where.profile(), self.tmp.name)
-        except Exception as e: self.state.setText(f"No files were written: {type(e).__name__}: {e}"); App.Console.PrintError(f"Print Preflight: {type(e).__name__}: {e}\n"); self.look(); return
+        except Exception as e: self.state.setText(f"Prepare and export stopped with an error, so no files were saved: {type(e).__name__}: {e}"); App.Console.PrintError(f"Print Preflight: {type(e).__name__}: {e}\n"); self.look(); return
         finally: W.QApplication.restoreOverrideCursor()
         if all(r["result"] == "OK" for r in self.receipts): self.write(); return
         stl = os.path.isdir(self.made) and any(n.endswith(".stl") for n in os.listdir(self.made)); self.anyway.setVisible(stl)
         vs = [nf.verdict(r) for r in self.receipts]; self.part = next((r["part"] for r, v in zip(self.receipts, vs) if v["missing"] or v["problems"]), None); self.note.setVisible(self.part is not None)
-        look = "\nClick Check to see each place on the model." if any(f["rule"] != "note" for r in self.receipts for f in r["fails"]) else ""
-        old = "\nThe files in the folder are from an earlier run." if os.path.isdir(folder(self.doc)) else ""
-        self.state.setText("\n".join(map(nf.headline, self.receipts)) + "\n\nNo files were written." + look + old); self.look()
+        look = "\nOpen Print check to see each finding on the model." if any(f["rule"] != "note" for r in self.receipts for f in r["fails"]) else ""
+        old = "\nThe files in the folder are from an earlier export." if os.path.isdir(folder(self.doc)) else ""
+        self.state.setText("\n".join(map(nf.headline, self.receipts)) + "\n\nNo files were saved." + look + old); self.look()
 
     def write(self):
         bad = any(r["result"] != "OK" for r in self.receipts)
         try: names = keep(self.made, folder(self.doc))
-        except OSError as e: self.state.setText(f"The files can't be written: {e}"); return
-        self.anyway.hide(); self.note.hide(); self.drop(); size = lambda r: "{:.1f} x {:.1f} x {:.1f} mm as printed".format(*r["measured"]["size"]) if r.get("measured") else ""
-        self.state.setText("\n".join(f"{nf.headline(r)}\n{size(r)}\n{nf.top_words(r)}" + "".join("\n" + nf.finding(f, False) for f in r["warns"] if f["rule"] == "treatment") for r in self.receipts) + f"\n\nWritten to {os.path.basename(folder(self.doc))}:\n" + "\n".join(names) +
-                           ("\n\nThis part didn't pass the check, and its receipt says FAILED." if bad else "\n\nSlice the STL as it lies, and look at the preview.")); self.look()
+        except OSError as e: self.state.setText(f"The files can't be saved: {e}"); return
+        self.anyway.hide(); self.note.hide(); self.drop(); size = lambda r: "The printed part measures {:.1f} x {:.1f} x {:.1f} mm.".format(*r["measured"]["size"]) if r.get("measured") else ""
+        self.state.setText("\n".join(f"{nf.headline(r)}\n{size(r)}\n{nf.top_words(r)}" + (f"\n\n{nf.support_words(r)}" if nf.support_words(r) else "") + "".join("\n" + nf.finding(f, False) for f in r["warns"] if f["rule"] == "treatment") for r in self.receipts) + f"\n\nSaved in the folder {os.path.basename(folder(self.doc))}:\n" + "\n".join(names) +
+                           ("\n\nThis export has findings that need a fix, so its receipt says FAILED." if bad else "\n\nOpen the STL in your slicer. It is already the right way up.")); self.look()
 
     def drop(self):
         if self.tmp: self.tmp.cleanup(); self.tmp = None

@@ -1,5 +1,5 @@
 """The Printer form: which printer the parts are for (printer.py has the questions). It opens by itself the first time a button needs
-the numbers, and from the Check panel later."""
+the numbers, and from the Print check panel later."""
 import os
 
 import FreeCAD as App
@@ -35,7 +35,7 @@ class PrinterPanel:
             text(q.why, True); self.wrong[q.key] = text(); self.wrong[q.key].setStyleSheet("font-weight: bold"); self.wrong[q.key].hide()
         self.fields["nozzle"].textEdited.connect(self.nozzle); self.usual = pr.lines(a["nozzle"])
         b = W.QPushButton("I have a print profile..."); b.setToolTip("Use a file with a printer's numbers, for example one that somebody gave you"); b.clicked.connect(lambda *_: self.choose()); v.addWidget(b)
-        text("You can come back here: click Check, then Printer...", True); v.addStretch()
+        text("You can come back here: click Print check, then Printer...", True); v.addStretch()
 
     def _from(self): return f"The check, the chamfers and the bed in the Print note use these numbers, so they must be your printer's. They come from {os.path.basename(self.path)}. " + ("" if where.is_own(self.path) else "If you change them, they are saved as a copy of your own, and that file stays as it is.")
 

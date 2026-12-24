@@ -6,7 +6,7 @@
 #       $PWD/platform/freecad-workbench/tests/test_workbench_gui.py        # result in $D/result.txt, screenshots beside it. Clicks need libXtst
 import ctypes, hashlib, os, shutil, sys, tempfile, time, traceback, unittest
 
-import FreeCAD as App, FreeCADGui as Gui
+import FreeCAD as App, FreeCADGui as Gui, Part
 from PySide import QtCore, QtWidgets as W
 
 SHOTS = os.environ["WB_SHOTS"]; OUT = open(os.path.join(SHOTS, "result.txt"), "w")
@@ -167,9 +167,9 @@ class Window(unittest.TestCase):
     def test_fit_all_leaves_the_plate_out(self):
         v = Gui.activeDocument().activeView(); v.setCameraType("Orthographic"); p = self.form(); v.fitAll(); spin(80); a = v.getCameraNode().height.getValue(); p.layers.clear(); v.fitAll(); spin(80); self.assertAlmostEqual(v.getCameraNode().height.getValue(), a, delta=0.01 * a)      # with the plate it would be several times as high
 
-    def test_every_panel_begins_with_why(self):
-        """the first words of each form say what it is good for, and no sentence is there twice (but for the two lines of what is still to fill in: each can stand alone)"""
-        for make, words in ((notepanel.NotePanel, "weak between them"), (checkpanel.CheckPanel, "before you print"), (applypanel.ApplyPanel, "others should get them too"), (exportpanel.ExportPanel, "files for your slicer"),
+    def test_every_panel_begins_with_what_it_is_good_for(self):
+        """Print check and Prepare and export name themselves first (the owner, 2026-12-23); the others say why. No sentence is there twice (but for the two lines of what is still to fill in: each can stand alone)"""
+        for make, words in ((notepanel.NotePanel, "weak between them"), (checkpanel.CheckPanel, "Print check finds"), (applypanel.ApplyPanel, "others should get them too"), (exportpanel.ExportPanel, "Prepare and export creates"),
                             (layerspanel.LayersPanel, "before you print"), (sizespanel.SizesPanel, "come out as whole lines"), (lambda d: printerpanel.PrinterPanel(d, None), "must be your printer's")):
             p = make(self.doc); Gui.Control.showDialog(p); spin(10); L = [l.text() for l in p.form.findChildren(W.QLabel) if l.text()]; self.assertIn(words, L[0]); S = [s.strip() for t in L for row in t.replace(noteform.LOADS, "").replace(noteform.FITS, "").split("\n") for s in row.split(". ") if len(s) > 25]; self.assertEqual(sorted(S), sorted(set(S)))
             if hasattr(p, "done"): p.done()
@@ -191,7 +191,7 @@ class Window(unittest.TestCase):
     def test_the_top_edges_can_be_made_like_the_bed_side(self):
         shutil.copy(os.path.join(EX, "wall-hook.print.json"), self.note); p = self.form(); self.assertEqual([p.top.itemText(i) for i in range(p.top.count())], ["The printer's size: 1 mm", "The same as the bed side: 0.5 mm"]); self.assertEqual(p.top.currentIndex(), 0)
         p.top.setCurrentIndex(1); spin(5); shot("14-top-edges"); self.assertLessEqual(p.form.minimumSizeHint().width(), 320); p.accept(); spin(); self.assertEqual(where.chain().pn.load(self.note)["top_chamfer"], "bed")
-        q = self.form(); self.assertEqual(q.top.currentIndex(), 1); q.reject(); x = self.export(); x.go.click(); spin(); self.assertIn("Top edges: 0.5 mm chamfer, the same as the bed side.", x.state.text()); shot("15-export-top-edges")
+        q = self.form(); self.assertEqual(q.top.currentIndex(), 1); q.reject(); x = self.export(); x.go.click(); spin(); self.assertIn("The top edges have a chamfer of 0.5 mm, the same as the bed side.", x.state.text()); shot("15-export-top-edges")
         r = where.chain().rc.load(os.path.join(self.t.name, "hook-print", "hook.receipt.json")); self.assertEqual((r["result"], r["prepared"]["top_chamfer"]), ("OK", dict(choice="bed", size=0.5, smaller=0))); x.reject()
 
     def features(self): return [o.Label for o in self.body.Group if o.isDerivedFrom("PartDesign::Feature")]
@@ -217,7 +217,7 @@ class Window(unittest.TestCase):
         self.noted(); l = layerspanel.LayersPanel(self.doc); Gui.Control.showDialog(l); spin(); a = [l.s.air(k) for k in (0, 40)]; w = l.s.count; l.reject(); f = self.form(); ups = [round(m["weakest"], 6) for m in f.found]; f.reject(); p = self.applying(); p.go.click(); spin(); p.reject()
         l = layerspanel.LayersPanel(self.doc); Gui.Control.showDialog(l); spin(); self.assertEqual(l.s.count, w); self.assertEqual([round(sum(x.length for x in l.s.air(k)), 6) for k in (0, 40)], [round(sum(x.length for x in y), 6) for y in a]); l.reject(); f = self.form(); self.assertEqual([round(m["weakest"], 6) for m in f.found], ups); f.reject(); self.assertEqual(App.ActiveDocument.Name, self.doc.Name)
         next(o for o in self.body.Group if o.Label == "Top chamfer").Suppressed = True; self.doc.recompute(); c = checkpanel.CheckPanel(self.doc); Gui.Control.showDialog(c); spin(); self.assertIn("Top chamfer is switched off", "\n".join(c.list.item(i).text() for i in range(c.list.count()))); shot("18-check-off"); c.reject()
-        x = self.export(); x.go.click(); spin(); self.assertIn("Top chamfer is switched off", x.state.text()); self.assertIn("Top edges: switched off in the project.", x.state.text()); x.reject()
+        x = self.export(); x.go.click(); spin(); self.assertIn("Top chamfer is switched off", x.state.text()); self.assertIn("The top edges have no chamfer, because it is switched off in your project.", x.state.text()); x.reject()
 
     def test_it_fits_a_narrow_panel(self):
         p = self.form(); p.loads.add(("a", "0, 1, 0", "")); p.fits.add(("b", "0.5", "c")); spin(); self.assertLessEqual(p.form.minimumSizeHint().width(), 320)
@@ -261,18 +261,28 @@ class Window(unittest.TestCase):
     def test_an_unfinished_note_does_not_read_as_a_fault_in_the_part(self):
         """the owner's own part, 2026-12-22: a direction, no loads, no fits. It said "2 to fix" """
         with open(self.note, "w") as f: f.write('{"up": [1, 0, 0], "why_up": "no overhangs", "loads": "", "fits": "", "exceptions": []}')
-        p = checkpanel.CheckPanel(self.doc); Gui.Control.showDialog(p); spin(); self.assertEqual(p.head.text(), "The shape: no problems found."); self.assertFalse(p.list.isVisible()); self.assertIn("isn't a fault in the part", p.gaps.text()); self.assertIn("a bag hangs on the arm", p.gaps.text())
+        p = checkpanel.CheckPanel(self.doc); Gui.Control.showDialog(p); spin(); self.assertEqual(p.head.text(), "Findings: none"); self.assertFalse(p.list.isVisible()); self.assertIn("isn't a fault in your part", p.gaps.text()); self.assertIn("a bag hangs on the arm", p.gaps.text())
         self.all_can_be_read(p); shot("11-check-note-unfinished"); p.fill.click(); spin(); form = [w for w in Gui.getMainWindow().findChildren(W.QWidget) if w.windowTitle() == "Print note" and w.isVisible()]; self.assertTrue(form)
         none = {e.placeholderText(): e for e in form[0].findChildren(W.QLineEdit)}; none["No loads? Say why"].setText("nothing pulls on it"); none["No fits? Say why"].setText("nothing goes in it"); spin(5)
         next(b for b in Gui.getMainWindow().findChildren(W.QPushButton) if b.isVisible() and b.text().replace("&", "") == "OK").click(); spin(60)
-        heads = [l.text() for l in Gui.getMainWindow().findChildren(W.QLabel) if l.isVisible()]; self.assertIn("The shape: no problems found.", heads); self.assertFalse([b for b in Gui.getMainWindow().findChildren(W.QPushButton) if b.isVisible() and b.text() == "Open the print note"]); shot("12-back-in-check")
+        heads = [l.text() for l in Gui.getMainWindow().findChildren(W.QLabel) if l.isVisible()]; self.assertIn("Findings: none", heads); self.assertFalse([b for b in Gui.getMainWindow().findChildren(W.QPushButton) if b.isVisible() and b.text() == "Open the Print note panel"]); shot("12-back-in-check")
+
+    def test_the_support_question_is_there_only_when_something_hangs(self):
+        shutil.copy(os.path.join(EX, "wall-hook.print.json"), self.note); c = checkpanel.CheckPanel(self.doc); Gui.Control.showDialog(c); spin(); self.assertFalse(c.hold.isVisible()); self.assertEqual(c.choices, {}); c.reject(); spin(5)
+        d = App.newDocument("arm"); path = os.path.join(self.t.name, "arm.FCStd"); note = os.path.join(self.t.name, "arm.print.json"); out = os.path.join(self.t.name, "arm-print"); self.addCleanup(lambda: App.closeDocument(d.Name))
+        s = Part.makeBox(10, 10, 30).fuse(Part.makeBox(10, 10, 5, V(10, 0, 15))).fuse(Part.makeBox(4, 10, 8, V(16, 0, 8))).removeSplitter(); d.addObject("Part::Feature", "Arm").Shape = s; d.recompute(); d.saveAs(path); first = {"up": [0, 0, 1], "why_up": "a test", "loads": "none: a test", "fits": "none: a test"}; noteform.save(note, first)
+        Gui.activeDocument().activeView().viewIsometric(); Gui.SendMsgToActiveView("ViewFit"); c = checkpanel.CheckPanel(d); Gui.Control.showDialog(c); spin(); self.assertTrue(c.hold.isVisible()); self.assertIn("to fix", c.head.text()); lines = c.list.count(); box = c.choices["Arm"]; self.assertEqual([box.itemText(i) for i in range(box.count())], ["Not decided yet", "Use my slicer's supports"])
+        self.assertLessEqual(c.form.minimumSizeHint().width(), 320); shot("30-support-question"); pick = lambda i: (c.choices["Arm"].setCurrentIndex(i), c.choices["Arm"].activated.emit(i), spin(60)); pick(1); self.assertIn("nothing to fix", c.head.text()); self.assertEqual(c.list.count(), lines); self.assertEqual(where.chain().pn.load(note)["support"], "slicer")
+        self.assertEqual(c.choices["Arm"].currentIndex(), 1); shot("31-support-slicer"); pick(0); self.assertEqual(where.chain().pn.load(note), first); self.assertIn("to fix", c.head.text()); pick(1); c.reject(); spin(5)
+        e = exportpanel.ExportPanel(d); Gui.Control.showDialog(e); e.go.click(); spin(); self.assertIn("Turn on supports in your slicer", e.state.text()); self.assertTrue(os.path.isfile(os.path.join(out, "arm.stl"))); shot("32-support-export")
+        d.getObject("Arm").Shape = Part.makeBox(10, 10, 30); d.recompute(); e.go.click(); spin(); self.assertNotIn("Turn on supports", e.state.text()); e.reject()
 
     def test_export_with_an_unfinished_note_offers_the_note_form(self):
         with open(self.note, "w") as f: f.write('{"up": [1, 0, 0], "why_up": "no overhangs", "loads": "", "fits": ""}')
-        p = self.export(); p.go.click(); spin(); self.assertIn("The shape: no problems found.", p.state.text()); self.assertNotIn("to fix", p.state.text()); self.assertNotIn("Click Check", p.state.text()); self.assertTrue(p.note.isVisible()); shot("13-export-note-unfinished"); p.reject()
+        p = self.export(); p.go.click(); spin(); self.assertIn("Findings: none", p.state.text()); self.assertNotIn("to fix", p.state.text()); self.assertNotIn("Open Print check", p.state.text()); self.assertTrue(p.note.isVisible()); shot("13-export-note-unfinished"); p.reject()
 
     def test_no_note_yet_says_which_button_to_use(self):
-        p = checkpanel.CheckPanel(self.doc); Gui.Control.showDialog(p); spin(5); self.assertIn("not checked yet", p.head.text()); self.assertTrue(p.fill.isVisible()); self.assertFalse(p.list.isVisible()); p.reject()
+        p = checkpanel.CheckPanel(self.doc); Gui.Control.showDialog(p); spin(5); self.assertIn("isn't checked yet", p.head.text()); self.assertTrue(p.fill.isVisible()); self.assertFalse(p.list.isVisible()); p.reject()
 
     def layers(self):
         p = layerspanel.LayersPanel(self.doc); Gui.Control.showDialog(p); self.addCleanup(p.marks.clear); spin(); return p
@@ -329,8 +339,8 @@ class Window(unittest.TestCase):
 
     def test_a_part_that_breaks_a_rule_gets_no_files_unless_asked(self):
         out = os.path.join(self.t.name, "hook-print"); shutil.copy(os.path.join(EX, "wall-hook.print.json"), self.note); self.doc.getObject("Params").set("SCREW_2", "47.2"); self.doc.recompute(); self.doc.save()
-        p = self.export(); self.assertFalse(p.anyway.isVisible()); p.go.click(); spin(); self.assertFalse(os.path.exists(out)); self.assertIn("Check", p.state.text()); shot("10-export-refused"); self.assertTrue(p.anyway.isVisible()); p.anyway.click(); spin()
-        self.assertEqual(where.chain().rc.load(os.path.join(out, "hook.receipt.json"))["result"], "FAILED"); self.assertIn("didn't pass", p.state.text()); p.reject()
+        p = self.export(); self.assertFalse(p.anyway.isVisible()); p.go.click(); spin(); self.assertFalse(os.path.exists(out)); self.assertIn("Open Print check", p.state.text()); shot("10-export-refused"); self.assertTrue(p.anyway.isVisible()); p.anyway.click(); spin()
+        self.assertEqual(where.chain().rc.load(os.path.join(out, "hook.receipt.json"))["result"], "FAILED"); self.assertIn("receipt says FAILED", p.state.text()); p.reject()
 
     def test_the_buttons_open_their_panels(self):
         

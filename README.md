@@ -10,11 +10,11 @@ Print shops call the check before printing the *preflight*. This is that check f
 | **Printed sizes** | Adds this printer's own sizes to your project: a layer, a line, and walls of 2, 3, 4 and 6 whole lines. Your sketches can use them |
 | **Print note** | Suggests which way up to print, and draws the layers on the model. You decide. Then you write down the loads and the fits |
 | **Layers** | Cuts the model open at any layer, and draws the printed lines. Lines with nothing under them are red |
-| **Check** | Checks the part against [the print rules](https://github.com/dvystrcil/vt350/blob/main/platform/freecad/PRINT-RULES.md). Each problem is marked on the model |
+| **Print check** | Finds places on your part that may not print well, by [the print rules](https://github.com/dvystrcil/vt350/blob/main/platform/freecad/PRINT-RULES.md). Each finding is marked on the model |
 | **Apply to project** | Puts the points, slopes and chamfers into your project as ordinary Part Design features, for when you share the project itself |
 | **Prepare and export** | Makes the files for your slicer: the STL, the STEP and a receipt. It adds points, slopes and chamfers that help the part print, and checks the part first |
 
-![Check in the dark and the light theme: a wall that is too thin beside a screw hole, marked in red on the model](docs/check.png)
+![Print check in the dark and the light theme: a wall that is too thin beside a screw hole, marked in red on the model](docs/check.png)
 
 ## Install
 
@@ -25,7 +25,7 @@ You need FreeCAD 26.3. Everything else is in this folder.
 3. Close FreeCAD.
 4. Copy this folder (`platform/freecad-workbench`) to `Mod/PrintPreflight` in your FreeCAD data folder. Make the `Mod` folder if it isn't there.
 5. Start FreeCAD, and choose **Print Preflight** in the workbench list.
-6. Click any of its buttons. The first time, it asks for your printer's numbers (below).
+6. Click any of its buttons. The first time, it asks for your printer settings (below).
 
 To remove it, delete `Mod/PrintPreflight`.
 
@@ -48,13 +48,13 @@ from a package manager, Flatpak or Snap.
 5. Add the loads and the fits. The lines at the top say what is still missing.
 6. Click **OK**.
 7. Click **Layers**, and move the slider. **Next layer that hangs** goes to a line that would be printed in air.
-8. Click **Check**. The first line is about the shape of your part. Click a line in the list to see its place: repair the red ones, and
-   look at the orange ones. If your print note isn't finished, **Check** says what is missing, and **Open the print note** takes you there.
+8. Click **Print check**. Click a finding in the list to see it on the model. Red findings need a fix. Orange findings are for you to judge.
+   If your print note isn't finished, **Print check** says what is missing, and **Open the Print note panel** takes you there.
 9. Repair the sketches, and click **Check again**.
-10. Click **Prepare and export**, then **Make the files**. They go to `<project>-print` beside your project.
+10. Click **Prepare and export**, then **Create the files**. They go to `<project>-print` beside your project.
 11. Slice the STL as it lies, and look at the preview.
 
-![Check with an unfinished print note: the shape has no problems, and the loads and fits are still to fill in](docs/check-note.png)
+![Print check with an unfinished print note: there are no findings, and the loads and fits are still to fill in](docs/check-note.png)
 
 ![The hook with its front on the bed, cut open where its tip starts: the red line is printed in air](docs/layers.png)
 
@@ -75,9 +75,9 @@ the body, those that the part needs.
 
 - They are plain Part Design features. Your file opens, and can be changed, in a FreeCAD without this workbench.
 - One undo takes them all out. The project isn't saved until you save it. Your own features and sketches stay as they are.
-- To switch one off, select it in the tree and set **Suppressed** to true. It stays off, also after a renewal. **Check** and
+- To switch one off, select it in the tree and set **Suppressed** to true. It stays off, also after a renewal. **Print check** and
   **Prepare and export** follow it, and say that it is off.
-- After a change to the shape, the note or the printer, **Check** says they are out of date. The exported files are right either way.
+- After a change to the shape, the note or the printer, **Print check** says they are out of date. The exported files are right either way.
   Click **Renew them** to bring the project up to date. The old ones are replaced, never stacked.
 - If you changed or moved one by hand, your version is used, also in the files. **Replace my changes** starts again from fresh ones.
 - An edge that FreeCAD can't chamfer cleanly inside the project stays sharp there, and the panel says how many.
@@ -87,11 +87,17 @@ the body, those that the part needs.
 wide as the part that hangs. Then no support is needed there. The slope is only in the exported files, until you click **Apply to project**.
 
 - Some places get none: over or in front of a hole, the recess of a screw's head, a bridge held at both ends, or no whole wall beside
-  it. If a line hangs too far there, **Check** says why it got no slope.
+  it. If a line hangs too far there, **Print check** says why it got no slope.
 - It knows holes, but not every space that must stay free: a lead, a finger, a part that moves. Look at the exported part.
 - To leave one out, click **Apply to project**, and set **Suppressed** to true for that *Slope*. Each place has its own.
 - Or add an exception to the print note's file, with the front edge of the overhang as the place:
   `{"rule": "slope", "at": [13, 20, 25], "why": "a lead runs here"}`.
+
+**If something still hangs after that,** **Print check** asks one more question below its list. Change the drawing if you can. If that place must
+stay as it is, choose *Use my slicer's supports*. Then a place that starts in mid-air doesn't stop the export any more, and
+**Prepare and export** reminds you to turn on supports in your slicer. If nothing hangs, there is no question, and the choice does nothing.
+
+![The question in Print check](docs/support.png)
 
 **How it suggests a direction:** no load may pull the layers apart, and then the fewest overhangs win
 ([rule 1](https://github.com/dvystrcil/vt350/blob/main/platform/freecad/PRINT-RULES.md)). Until you add the loads, it judges the shape alone: it leaves out the directions
@@ -106,14 +112,14 @@ then nothing checks whether a part is too high.
 ![The printer form with its starting values, and where to find each number](docs/printer.png)
 
 - The chamfers and points follow from the layer height. Every other size is in the file it saves, for whoever wants to change it.
-- To change the numbers later, click **Check**, then **Printer...**
+- To change the numbers later, click **Print check**, then **Printer...**
 - **I have a print profile...** takes a file somebody gave you. If you change its numbers, you get your own copy.
 
 ## Without the window
 
 `partchain.sh` sends a project through the same chain from a terminal, and `printcheck.sh` checks a finished STEP. They find
 your FreeCAD on the `PATH`, or as an AppImage in `~/FreeCAD`, `~/Applications`, `~/Downloads` or `/opt`, and say which one they took. To name
-another, set `FREECAD_APPIMAGE`. Set `PRINT_PROFILE` to the file with your printer's numbers. `python3 print_preflight/printer.py my-printer.json`
+another, set `FREECAD_APPIMAGE`. Set `PRINT_PROFILE` to the file with your printer settings. `python3 print_preflight/printer.py my-printer.json`
 makes one, and `--help` shows its options. `partchain.sh --help` says the rest.
 
 ## Good to know
@@ -123,7 +129,7 @@ makes one, and `--help` shows its options. `partchain.sh --help` says the rest.
 - The check works on a copy. Your project isn't changed, and changes you haven't saved are checked too.
 - **Prepare and export** works on the saved project, so the [receipt](https://github.com/dvystrcil/vt350/blob/main/platform/chain/README.md#the-receipt) names the file you have. With unsaved changes, its button saves
   the project first. It never changes your features or sketches.
-- A part with something to fix gets no files, unless you click **Write the files anyway**. Its receipt then says `FAILED`.
+- A part with something to fix gets no files, unless you click **Save the files anyway**. Its receipt then says `FAILED`.
 - On the same computer it writes the same STL and receipt as [`partchain.sh`](partchain.sh), which reads the same note. The two
   STEP files hold the same shape, written a little differently.
 - FreeCAD waits while the check runs: a second or two for a small part, longer for a complex one.

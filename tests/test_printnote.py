@@ -104,4 +104,10 @@ class Bed(unittest.TestCase):
         self.assertEqual(seen, {"straight", "quarter", "between"})
 
 
+class Support(unittest.TestCase):
+    def test_only_a_known_choice(self):
+        n = {"up": [0, 0, 1], "why_up": "a", "loads": "none: a", "fits": "none: a"}
+        self.assertEqual(pn.problems(n), []); self.assertEqual(pn.problems(dict(n, support="slicer")), []); self.assertIn("support", " ".join(pn.problems(dict(n, support="magic"))))
+
+
 if __name__ == "__main__": unittest.main(verbosity=1)
