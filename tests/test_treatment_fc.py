@@ -124,6 +124,10 @@ class Treat(unittest.TestCase):
         v = self.arms(); r = self.chain(PLAIN); self.assertEqual(r["prepared"]["slopes"], 2); d = self.apply(PLAIN); self.assertEqual(d["made"][:2], ["Slope", "Slope 2"]); self.assertAlmostEqual(self.b.Shape.Volume, r["measured"]["volume"], 2); self.assertGreater(self.b.Shape.Volume, v)
         self.assertTrue(all(o.FullyConstrained for o in self.b.Group if o.TypeId == "Sketcher::SketchObject")); q = self.chain(PLAIN); self.assertEqual(self.said(q), ""); self.same(r, q); self.apply(PLAIN); self.assertEqual(self.solids().count("Slope"), 1); tr.remove(self.b); self.assertAlmostEqual(self.b.Shape.Volume, v, 6)
 
+    def test_the_features_stand_in_the_order_of_the_rules(self):
+        """PRINT-RULES.md, "The order": points, slopes, chamfers"""
+        s = Part.makeBox(6, 40, 40).fuse(Part.makeBox(9, 8, 6, V(5, 4, 25))).cut(Part.makeCylinder(3, 20, V(-5, 30, 20), V(1, 0, 0))).removeSplitter(); self.make(s); self.assertEqual(self.apply(PLAIN)["made"][:3], ["Hole points", "Slope", "Bed chamfer"])
+
     def test_one_slope_switched_off_stays_off(self):
         self.arms(); self.apply(PLAIN); whole = self.b.Shape.Volume; self.f("Slope 2").Suppressed = True; self.doc.recompute(); r = self.chain(PLAIN); self.assertIn("Slope 2 is switched off", self.said(r)); self.assertEqual(r["prepared"]["slopes"], 1); self.assertLess(r["measured"]["volume"], whole - 50)
         self.apply(PLAIN); self.assertEqual([o.Label for o in self.b.Group if getattr(o, "Suppressed", False)], ["Slope 2"]); self.same(r, self.chain(PLAIN))
