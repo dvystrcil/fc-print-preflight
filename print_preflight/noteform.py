@@ -26,13 +26,21 @@ def up_from_face(normal):
 
 
 def vector_text(v):
-    return ", ".join(f"{c:g}" for c in v) if isinstance(v, (list, tuple)) else ""
+    return v if isinstance(v, str) else ", ".join(f"{c:g}" for c in v) if isinstance(v, (list, tuple)) else ""
 
 
 def _vector(text):
+    """a direction as a person writes it: an axis (Z, -X) or three numbers; None when it is neither"""
+    m = re.fullmatch(r"\s*([+-]?)\s*([xyz])\s*", text, re.I)
+    if m: return [(-1.0 if m[1] == "-" else 1.0) if a == m[2].lower() else 0.0 for a in "xyz"]
     try: v = [float(c) for c in re.split(r"[,;\s]+", text.strip()) if c]
     except ValueError: return None
     return v if len(v) == 3 else None
+
+
+def _direction(text):
+    """what the note holds for a direction: the numbers, or the words as they are when they can't be read, so that nobody's entry is lost"""
+    v = _vector(text); return v if v is not None else text.strip() or None
 
 
 def _number(text):
@@ -55,14 +63,14 @@ def build(f, old):
     loads = []
     for what, stretch, accepted in f["loads"]:
         if not (what.strip() or stretch.strip() or accepted.strip()): continue
-        r = dict(what=what.strip(), stretch=_vector(stretch))
+        r = dict(what=what.strip(), stretch=_direction(stretch))
         if accepted.strip(): r["accepted"] = accepted.strip()
         loads.append(r)
     fits = [dict(what=w.strip(), clearance=_number(c), why=y.strip()) for w, c, y in f["fits"] if w.strip() or c.strip() or y.strip()]
     old = {k: v for k, v in old.items() if k != "slopes"}           # slopes are the default: they need no line
     if not f.get("slopes", True): old["slopes"] = False
     old["top_chamfer"] = f.get("top", "none")           # always written: a file without it is older than 0.2.0, where it meant the printer's size
-    return dict(old, up=_vector(f["up"]), why_up=f["why_up"].strip(), loads=loads or f["loads_none"].strip(), fits=fits or f["fits_none"].strip(),
+    return dict(old, up=_direction(f["up"]), why_up=f["why_up"].strip(), loads=loads or f["loads_none"].strip(), fits=fits or f["fits_none"].strip(),
                 exceptions=old.get("exceptions", []))
 
 
@@ -124,11 +132,14 @@ NO_SLOPE = {"there is nothing beside it to build from": "there is no wall next t
 def gap(text):
     """one line of printnote.problems() for a person: ("missing" or "problem", which field, the words). A line it doesn't know stays as it is"""
     field, _, rest = text.partition(": "); m = lambda end: rest[:rest.index(end)] if end in rest else None
+    unread = lambda name, t: f"{name}: '{t}' isn't a direction that can be read. Write X, Y, Z or -Z, or three numbers such as 0, 0, 1."
+    if field == "up" and rest.startswith("not a direction: "): return "missing", FIELDS[0], unread("Print Position", rest.partition(": ")[2])
     if field == "up": return "missing", FIELDS[0], POSITION
     if field == "why_up": return "missing", FIELDS[0], 'Print Position: write why you chose it. Example: "no overhangs".'
     if field == "loads":
         if m(": pulls across the layers"): return "problem", field, f"'{m(': pulls across the layers')}' pulls the layers apart in this print position. Choose another print position, or say why it holds."
-        if m(": `stretch`"): return "missing", field, f"{m(': `stretch`')}: which way does it pull? Click a face or an edge on the model, then Use the Selected Face or Edge."
+        if m(": `stretch` isn't"): return "missing", field, unread(f"The load '{m(': `stretch`')}'", rest.partition(": `stretch` isn't a direction: ")[2])
+        if m(": `stretch`"): return "missing", field, f"The load '{m(': `stretch`')}' has no direction. Write X, Y or Z, or click a face or an edge on the model, then Use the Selected Face or Edge."
         return "missing", field, "A load has no name. Write what pulls or bends the part." if "no `what`" in rest else LOADS
     if field == "fits":
         if m(": `clearance`"): return "missing", field, f"{m(': `clearance`')}: how much room does it have, in mm? A press fit is below 0."
@@ -153,8 +164,10 @@ def verdict(r):
     else: shape = ("Nothing to fix" if w else "No findings") + ("" if ok else " so far") + (f", {w} to review." if w else ".")
     missing = list(FIELDS[:3]) if none else [f for f in FIELDS if any(k == "missing" and g == f for k, g, _ in gaps)]
     words = [POSITION, LOADS, FITS] if none else [t for k, _, t in gaps if k == "missing"]
+    named = [] if none else [t for k, g, t in gaps if k == "missing" and g in FIELDS[1:3] and t not in (LOADS, FITS)]      # an entry that is there, but not complete
+    whole = missing if none else [f for f in missing if any(k == "missing" and g == f and t not in named for k, g, t in gaps)]
     go = "" if not ok else f"You can export your part when you've looked at {'them' if w > 1 else 'it'}." if w else "Your part is ready to export."
-    return dict(shape=shape, go=go, missing=missing, gaps=words, problems=problems)
+    return dict(shape=shape, go=go, missing=missing, gaps=words, problems=problems, named=named, whole=whole)
 
 
 def news(text):
@@ -263,7 +276,7 @@ def headline(r):
     """one part's result for Export for Printing: the findings and the note each on their own line"""
     v = verdict(r); w = len(r["warns"])
     if r["result"] == "OK": return f"{r['part']} follows the print rules." + (f" Print Check has {w} finding{'s' if w > 1 else ''} to review." if w else "")
-    return "\n".join([f"{r['part']} isn't ready to export. {v['shape'].rstrip('.')}.", *v["problems"], *(["Still missing in the About Your Part panel: " + ", ".join(v["missing"]) + "."] if v["missing"] else [])])
+    return "\n".join([f"{r['part']} isn't ready to export. {v['shape'].rstrip('.')}.", *v["problems"], *(["Still missing in the About Your Part panel: " + ", ".join(v["whole"]) + "."] if v["whole"] else []), *v["named"]])
 
 
 def up_words(up):

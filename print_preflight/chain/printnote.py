@@ -29,6 +29,7 @@ def load(path):
 
 def _vec(v):
     """the unit vector, or None when v isn't a direction"""
+    if isinstance(v, str): return None                  # words the panel kept, for a person to correct
     try: x = [float(c) for c in v]
     except (TypeError, ValueError): return None
     n = math.sqrt(sum(c * c for c in x))
@@ -51,12 +52,14 @@ def problems(note):
     """[] when the note is complete and no load pulls the layers apart unanswered, else one line per problem"""
     out = []
     up = _vec(note.get("up"))
-    if up is None: out.append("up: the print direction is missing ([x, y, z], not all 0)")
+    if up is None and _said(note.get("up")): out.append(f"up: not a direction: {note['up']}")
+    elif up is None: out.append("up: the print direction is missing ([x, y, z], not all 0)")
     if not _said(note.get("why_up")): out.append("why_up: say why it is printed that way up")
     for r in _rows(note, "loads", out):
         name = r.get("what") if _said(r.get("what")) else "a load"
         s = _vec(r.get("stretch"))
         if not _said(r.get("what")): out.append("loads: a load has no `what`")
+        if s is None and _said(r.get("stretch")): out.append(f"loads: {name}: `stretch` isn't a direction: {r['stretch']}"); continue
         if s is None: out.append(f"loads: {name}: `stretch` is missing: the direction it stretches the plastic"); continue
         if up is None: continue
         deg = math.degrees(math.acos(min(1.0, abs(sum(a * b for a, b in zip(s, up))))))

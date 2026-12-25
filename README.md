@@ -48,7 +48,7 @@ from a package manager, Flatpak or Snap.
 4. The top edges get no chamfer, because a part prints without one. If you want them less sharp, choose the printer's size or the
    same as the bed side. Each flat face then gets one size all the way round, the largest that every edge has room for, or none.
    If an area has to keep its shape, turn off **Add slopes under overhangs**.
-5. Add the loads and the fits. The lines at the top say what is still missing.
+5. Add the loads and the fits. For a direction, write `X`, `Y`, `Z` or `-Z`, or click a face or an edge. The lines at the top say what is still missing.
 6. Click **OK**. **Print Check** opens.
 7. Click a finding in the list to see it on the model. Red findings need a fix. Orange findings are for you to judge.
    If an answer is missing, **Print Check** says which, and **Open the About Your Part Panel** takes you there.
