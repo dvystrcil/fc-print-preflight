@@ -35,6 +35,12 @@ class Note(unittest.TestCase):
         p = pn.problems(note(loads=[{"what": "the hook's pull", "stretch": [0, 0, 1]}]))
         self.assertEqual(len(p), 1); self.assertIn("across the layers", p[0]); self.assertIn("the hook's pull", p[0])
 
+    def test_a_direction_in_words_is_named_and_not_called_missing(self):
+        """the panel keeps what it can't read (vt350#453). "123" is three characters, not a direction"""
+        for t in ("sideways", "123"):
+            (p,) = pn.problems(note(loads=[{"what": "a push", "stretch": t}])); self.assertIn(f"`stretch` isn't a direction: {t}", p); self.assertNotIn("missing", p)
+            (p,) = pn.problems(note(up=t, loads="none: x")); self.assertIn(f"up: not a direction: {t}", p)
+
     def test_the_sign_and_length_of_the_stretch_do_not_matter(self):
         self.assertTrue(pn.problems(note(loads=[{"what": "x", "stretch": [0, 0, -7]}])))
 
