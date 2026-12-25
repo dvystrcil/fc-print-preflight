@@ -14,6 +14,8 @@
 #   new, info = pc.chamfer(shape, up, **pc.profile("cad/data/print-profile.json"))   # the same, from a printer's data
 #   left = pc.unchamfered(shape, new, up, 0.5, 1.0, 0.2)             # [] when every bed/top edge got its chamfer
 #   new, info = pc.chamfer(shape, up, bottom=0.5, top=0.5, step=0.2, exact=True)     # the top edges as the bed's: the size as given
+#   new, info = pc.chamfer(shape, up, bottom=0.5, top=0, step=0.2)                    # the bed edges only
+#   new, info = pc.chamfer(shape, up, ..., even=True)              # one size all round each face that looks up: the smallest that fits, or none
 #   new, info = pc.chamfer(shape, up, ..., force=f, leave=g)        # the part's own exceptions, per edge (below)
 #
 # - The part's designer can override the rules for a bed or top edge: `force(edge)` -> a size for an edge the rules
@@ -119,16 +121,18 @@ def _ask(leave, edge, kind):
     except AttributeError: return leave(edge)
 
 
-def select(shape, up, bottom, top, step, force=None, leave=None):
+def select(shape, up, bottom, top, step, force=None, leave=None, even=False, most=None):
     """{edge index (0-based): (size, kind)} and the reduced/skipped lists, for `shape` printed with `up` pointing up;
-    force / leave: the part's own exceptions (see the header); their edges in select.forced / select.left"""
+    force / leave: the part's own exceptions (see the header); their edges in select.forced / select.left.
+    even: one size round each face that looks up; most: {face index: the size chamfer() found it can really take}"""
     up = FreeCAD.Vector(up); up.normalize()
     lo = min(v.Point.dot(up) for v in shape.Vertexes)
     bed = [f for f in shape.Faces if _planar_facing(f, up, -1) and abs(f.CenterOfMass.dot(up) - lo) < PLANE_TOL]
-    tops = [f for f in shape.Faces if _planar_facing(f, up, +1)]
-    want, reduced, skipped, forced, left = {}, [], [], [], []
+    tops = [f for f in shape.Faces if _planar_facing(f, up, +1)] if top > 1e-9 else []
+    want, reduced, skipped, forced, left, faces_at = {}, [], [], [], [], {}
     for kind, faces, size in (("bottom", bed, bottom), ("top", tops, top)):
-        for f in faces:
+        for nf, f in enumerate(faces):
+            mine = []                                                # this face's edges that a chamfer belongs on: (index, size, where, room)
             for e in f.Edges:
                 i = next((k for k, x in enumerate(shape.Edges) if x.isSame(e)), None)
                 if i is None or i in want: continue
@@ -147,18 +151,35 @@ def select(shape, up, bottom, top, step, force=None, leave=None):
                 cap = min(NARROW_FRAC * min(_width(f1), _width(f2)), STUB_FRAC * shape.Edges[i].Length)
                 if kind == "bottom": d = size if cap >= size - 1e-9 else 0.0       # one size, or none
                 else: d = size if cap >= size - 1e-9 else round(_layers(min(size, cap), step), 3)
+                if even and kind == "top": mine.append((i, d, where, cap)); continue
                 if d < 1e-9 or (kind == "top" and d < step - 1e-9): skipped.append((kind, where, round(cap, 2))); continue
                 if d < size - 1e-9: reduced.append((kind, where, d))
                 want[i] = (d, kind)
-    select.forced, select.left = forced, left
+            if mine:
+                d = min([x[1] for x in mine] + [(most or {}).get(nf, size)])
+                for i, _, where, cap in mine:
+                    if d < step - 1e-9: skipped.append((kind, where, round(cap, 2))); continue
+                    if d < size - 1e-9: reduced.append((kind, where, d))
+                    want[i] = (d, kind); faces_at.setdefault(nf, []).append(i)
+    select.forced, select.left, select.faces = forced, left, faces_at
     return {i: w for i, w in want.items() if w}, reduced, skipped, bed, tops
 
 
-def chamfer(shape, up, bottom, top, step, force=None, leave=None, exact=False):
-    """the chamfered copy of `shape` and info {bottom, top, reduced, skipped, forced, left, removed_mm3}"""
+def chamfer(shape, up, bottom, top, step, force=None, leave=None, exact=False, even=False):
+    """the chamfered copy of `shape` and info {bottom, top, reduced, skipped, forced, left, removed_mm3}. top=0: the bed edges only"""
+    most = {}
+    while True:                                                      # FreeCAD can refuse one edge of a face: then the whole face takes what that edge could
+        out, info = _chamfer(shape, up, bottom, top, step, force, leave, exact, even, most)
+        uneven = {n: min(ds) for n, ds in info.pop("faces").items() if max(ds) - min(ds) > 1e-9}
+        if not uneven: return out, info
+        most.update(uneven)
+
+
+def _chamfer(shape, up, bottom, top, step, force, leave, exact, even, most):
     if not exact and abs(_layers(top, step) - top) > 1e-6: raise ValueError(f"printchamfer: top {top} mm is not a whole number of {step} mm layers (exact=True takes it as it is)")
-    want, reduced, skipped, bed, tops = select(shape, up, bottom, top, step, force, leave)
-    info = dict(forced=select.forced, left=select.left, bottom=sum(1 for d, k in want.values() if k == "bottom"), top=sum(1 for d, k in want.values() if k == "top"),
+    want, reduced, skipped, bed, tops = select(shape, up, bottom, top, step, force, leave, even, most)
+    round_face = select.faces
+    info = dict(faces={}, forced=select.forced, left=select.left, bottom=sum(1 for d, k in want.values() if k == "bottom"), top=sum(1 for d, k in want.values() if k == "top"),
                 reduced=reduced, skipped=skipped, bed_faces=len(bed), top_faces=len(tops), removed_mm3=0.0)
     if not want: return shape.copy(), info
     info["failed"] = []
@@ -197,6 +218,7 @@ def chamfer(shape, up, bottom, top, step, force=None, leave=None, exact=False):
     info["bottom"] = sum(1 for i, (d, k) in want.items() if k == "bottom") - sum(1 for k, w in info["failed"] if k == "bottom")
     info["top"] = sum(1 for i, (d, k) in want.items() if k == "top") - sum(1 for k, w in info["failed"] if k == "top")
     info["removed_mm3"] = shape.Volume - out.Volume
+    info["faces"] = {n: [0.0 if i in lost else want[i][0] for i in ix] for n, ix in round_face.items()}
     info["applied"] = [(shape.Edges[i], d, k) for i, (d, k) in sorted(want.items()) if i not in lost]      # what each edge got
     return out, info
 

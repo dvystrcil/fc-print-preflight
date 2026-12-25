@@ -35,6 +35,7 @@
     "why": "slides in; the head holds the hook"
    }
   ],
+  "top_chamfer": "printer",
   "exceptions": []
  },
  "profile": {
@@ -50,11 +51,11 @@
    "overhang_deg": 45
   },
   "wall": {
-   "line_outer": 0.42,
-   "line_inner": 0.45,
    "loops": 3,
    "min_lines": 2,
-   "min_floor_layers": 3
+   "min_floor_layers": 3,
+   "line_outer": 0.42,
+   "line_inner": 0.45
   },
   "air": {
    "max_strand": 5.0
@@ -70,7 +71,12 @@
   "bed_chamfers": 8,
   "top_chamfers": 8,
   "left_sharp": 0,
-  "chamfers_refused": 0
+  "chamfers_refused": 0,
+  "top_chamfer": {
+   "choice": "printer",
+   "size": 1.0,
+   "smaller": 0
+  }
  },
  "measured": {
   "volume": 7634.763,

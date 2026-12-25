@@ -13,7 +13,7 @@ from print_preflight.chain import partchain as ch, prepare as pr, receipt as rc,
 
 V = FreeCAD.Vector
 PROFILE = printer.profile(printer.START); NOTE = rc.load(os.path.join(HERE, "../example/wall-hook.print.json"))
-PLAIN = {"up": [0, 0, 1], "why_up": "a test", "loads": "none: a test", "fits": "none: a test"}
+PLAIN = {"up": [0, 0, 1], "why_up": "a test", "loads": "none: a test", "fits": "none: a test", "top_chamfer": "printer"}
 NAMES = ["Pointed relief", "Bed chamfer", "Top chamfer"]
 
 
@@ -54,6 +54,11 @@ class Treat(unittest.TestCase):
     def test_again_replaces_it_and_never_stacks(self):
         self.apply(); v = self.b.Shape.Volume; self.apply(); self.assertEqual(self.solids()[-3:], NAMES); self.assertEqual(len(self.solids()), 5); self.assertAlmostEqual(self.b.Shape.Volume, v, 6)
         n = dict(NOTE, top_chamfer="bed"); self.apply(n); self.assertEqual(len(self.solids()), 5); self.assertEqual(self.f("Top chamfer").Size.Value, 0.5); self.assertAlmostEqual(self.b.Shape.Volume, self.chain(n)["measured"]["volume"], 3)      # the 1.0 mm ones are gone, not under it
+
+    def test_without_a_top_chamfer_only_the_rest_is_added_and_a_renewal_takes_the_old_one_out(self):
+        n = dict(NOTE, top_chamfer="none"); old = {k: v for k, v in NOTE.items() if k != "top_chamfer"}; self.apply(); self.assertEqual(self.solids()[-3:], NAMES)
+        self.assertIn("the answers in About Your Part changed", self.said(self.chain(n))); self.assertIn("says nothing about top chamfers", self.said(self.chain(old)))
+        self.assertEqual(self.apply(n)["made"], NAMES[:2]); self.assertEqual(self.solids()[-2:], NAMES[:2]); self.assertNotIn("Top chamfer", self.solids()); r = self.chain(n); self.assertEqual(self.said(r), ""); self.assertAlmostEqual(self.b.Shape.Volume, r["measured"]["volume"], 3)
 
     def test_a_project_with_the_older_name_is_known_and_renewed(self):
         """the feature was called "Hole points" until 2026-12-24. The mark on it says what it is, not its label"""

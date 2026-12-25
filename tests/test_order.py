@@ -22,7 +22,7 @@ FAKE = {"FreeCAD": dict(Vector=object), "print_preflight.chain.teardrop": dict(t
 for n, has in FAKE.items(): m = types.ModuleType(n); m.__dict__.update(has); sys.modules[n] = m
 from print_preflight.chain import prepare
 
-PROFILE = dict(teardrop=dict(flank_deg=50, apex=0.2, overhang_deg=45), chamfer=dict(first_layer=0.5, top=1.0, top_step=0.2))
+PROFILE = dict(layer_height=0.2, wall=dict(line_outer=0.42, line_inner=0.45, min_lines=2, min_floor_layers=3), teardrop=dict(flank_deg=50, apex=0.2, overhang_deg=45), chamfer=dict(first_layer=0.5, top=1.0, top_step=0.2))
 
 
 class Order(unittest.TestCase):
