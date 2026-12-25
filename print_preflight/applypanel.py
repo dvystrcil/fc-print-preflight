@@ -9,10 +9,11 @@ from .checkpanel import all_notes, label, notes, open_note
 
 
 class ApplyPanel:
+    NAME = "Add Printing Treatments"
     shown = None
 
     def __init__(self, doc):
-        ApplyPanel.shown = self; self.doc = doc; self.parts = [o for o, _ in where.chain().parts(doc)]; self.part = None; self.form = W.QWidget(); self.form.setWindowTitle("Add Printing Treatments"); self.form.setWindowIcon(QtGui.QIcon(where.icon("apply"))); v = W.QVBoxLayout(self.form)
+        ApplyPanel.shown = self; self.doc = doc; self.parts = [o for o, _ in where.chain().parts(doc)]; self.part = None; self.form = W.QWidget(); self.form.setWindowTitle(self.NAME); self.form.setWindowIcon(QtGui.QIcon(where.icon("apply"))); v = W.QVBoxLayout(self.form)
         def text(): l = label(); v.addWidget(l); return l
         def button(name, f): b = W.QPushButton(name); b.clicked.connect(lambda *_: f()); v.addWidget(b); return b
         text().setText(nf.apply_words(all_notes(doc)))

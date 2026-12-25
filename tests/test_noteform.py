@@ -248,6 +248,10 @@ class Support(unittest.TestCase):
         r = dict(fails=[], warns=[self.AIR, self.AIR], note=dict(support="slicer")); self.assertIn("Print Check has 2 findings that show where they're needed.", nf.support_words(r)); self.assertIn("Turn on supports", nf.support_words(r))
         self.assertEqual(nf.support_words(dict(r, warns=[self.WALL])), ""); self.assertEqual(nf.support_words(dict(r, note={})), "")
 
+    def test_a_height_is_on_the_layer_that_starts_there(self):
+        at = lambda z, h=0.2, n=100: nf.layer_at(z, h, n)
+        self.assertEqual([at(8.0), at(7.996), at(8.1), at(8.004)], [40, 40, 40, 40]); self.assertEqual(at(8.15), 41); self.assertEqual(at(0), 0); self.assertEqual(at(999), 99); self.assertEqual(at(15.0, 0.12, 999), 125)
+
 
 if __name__ == "__main__":
     unittest.main()

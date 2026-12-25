@@ -5,7 +5,8 @@ from PySide import QtWidgets
 
 from . import where
 
-NAMES = ["PrintPreflight_Sizes", "PrintPreflight_Note", "PrintPreflight_Layers", "PrintPreflight_Check", "PrintPreflight_Apply", "PrintPreflight_Export"]
+# the toolbar and the menu. The middle ones are what most parts need; each of them leads to the next
+NAMES = ["PrintPreflight_Sizes", "Separator", "PrintPreflight_Note", "PrintPreflight_Check", "PrintPreflight_Layers", "PrintPreflight_Export", "Separator", "PrintPreflight_Apply"]
 
 
 def tell(text): QtWidgets.QMessageBox.information(Gui.getMainWindow(), "Print Preflight", text)
@@ -83,4 +84,4 @@ class Sizes(_Command):
         return SizesPanel(doc)
 
 
-for _n, _c in zip(NAMES, (Sizes, Note, Layers, Check, Apply, Export)): Gui.addCommand(_n, _c())
+for _c in (Sizes, Note, Layers, Check, Export, Apply): Gui.addCommand("PrintPreflight_" + _c.__name__, _c())

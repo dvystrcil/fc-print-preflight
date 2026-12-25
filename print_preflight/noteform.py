@@ -3,6 +3,7 @@
 The form keeps text, as typed. A number it can't read becomes None in the note, so printnote.problems() names it.
 """
 import json
+import math
 import os
 import re
 
@@ -285,6 +286,11 @@ def layer_words(k, count, h, hangs, most=5.0):
     out = f"Layer {k + 1} of {count}, from {k * h:.4g} to {(k + 1) * h:.4g} mm above the bed."
     if not hangs: return out
     long = max(hangs); n = len(hangs); return out + "\n" + (f"{n} lines will print in mid-air. The longest is {long:.1f} mm. " if n > 1 else f"1 line of {long:.1f} mm will print in mid-air. ") + ("Change the drawing here, or use a support." if long > most else "That is short enough to print.")
+
+
+def layer_at(z, h, count):
+    """the layer (0 is on the bed) that a finding z mm above the bed is on: the first one whose middle is there or higher, for a place rounded to 0.01"""
+    return min(max(math.ceil(z / h - 0.6), 0), count - 1)
 
 
 def next_hanging(k, count, longest, most):

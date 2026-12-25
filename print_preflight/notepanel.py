@@ -9,6 +9,7 @@ import Part
 from PySide import QtCore, QtGui, QtWidgets as W
 
 from . import noteform as nf, where
+from .checkpanel import CheckPanel, swap
 from .marks import Layers
 
 CLICK = "To use a different position, click a flat face on the model, then click the button below."
@@ -100,14 +101,14 @@ class Rows(W.QWidget):
 
 
 class NotePanel:
-    def __init__(self, doc, part=None, back=None):
-        """part: the label to begin with. back: what to do when this form closes"""
+    def __init__(self, doc, part=None, back=None, name=None):
+        """part: the label to begin with. back: what to do when this form closes, and name: the panel that opens then; without them, OK goes on to Print Check"""
         self.back = back; self.doc, self.parts, self.old, self.busy, self.auto_why = doc, where.chain().parts(doc), {}, True, ""
         self.layers = Layers(doc); self.profile = where.chain().rc.load(where.profile()); self.form = W.QWidget(); self.form.setWindowTitle("About Your Part"); self.form.setWindowIcon(QtGui.QIcon(where.icon("note"))); v = W.QVBoxLayout(self.form); self.layers.form = self.form
         def say(t, box): l = note_label(); l.setText(t); box.addWidget(l)
         say("How will your part be printed and used? Print Check and Export for Printing use your answers to find problems and prepare the files. This panel will not alter your part.", v)
         self.part = W.QComboBox(); self.part.addItems([o.Label for o, _ in self.parts]); self.part.setVisible(len(self.parts) > 1); v.addWidget(self.part)
-        self.state = note_label(); v.addWidget(self.state)
+        self.state = note_label(); v.addWidget(self.state); say(f"Click OK to save and go back to {name}." if back else "Click OK to save and continue to Print Check.", v)
         g = W.QGroupBox("Print Position"); q = W.QVBoxLayout(g); v.addWidget(g); say("The print position sets the direction of the layers and which areas need support. A print is strong along its layers and weak between them.", q)
         self.choice = W.QComboBox(); self.choice.setSizeAdjustPolicy(W.QComboBox.AdjustToMinimumContentsLengthWithIcon); self.choice.setMinimumContentsLength(12); self.choice.activated.connect(self.choose); q.addWidget(self.choice)
         self.facts = note_label(); q.addWidget(self.facts); self.picked = note_label(); q.addWidget(self.picked)
@@ -199,11 +200,11 @@ class NotePanel:
         if m and self.why.text() in ("", self.auto_why): self.auto_why = o.why(m, loads); self.why.setText(self.auto_why);
         p = printnote.problems(self.note()); big = o.too_big(self.found, m, self.profile.get("height_mm")) if m else ""; self.state.setText((nf.position(big) + "\n" if big else "") + ("These entries are still missing:\n" + "\n".join("• " + nf.gap(x)[2] for x in p) if p else "Everything is filled in.")); self.busy = False
 
-    def accept(self): nf.save(self.path(), self.note()); return self._close()
-    def reject(self): return self._close()
-    def _close(self):
+    def accept(self): nf.save(self.path(), self.note()); return self._close(self.back or (lambda: swap(lambda: CheckPanel(self.doc))))
+    def reject(self): return self._close(self.back)
+    def _close(self, then):
         self.done(); Gui.Control.closeDialog()
-        if self.back: self.back()
+        if then: then()
         return True
 
     def done(self):

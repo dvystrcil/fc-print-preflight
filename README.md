@@ -1,6 +1,7 @@
 # Print Preflight: a FreeCAD workbench
 
-Six buttons that get a part ready for 3D printing without leaving FreeCAD. They run [the print chain](https://github.com/dvystrcil/vt350/blob/main/platform/chain/README.md) on
+Six buttons that get a part ready for 3D printing without leaving FreeCAD. Most parts need three of them: **About Your Part**,
+**Print Check** and **Export for Printing**, and each one leads to the next. They run [the print chain](https://github.com/dvystrcil/vt350/blob/main/platform/chain/README.md) on
 your own computer, and need no AI.
 
 Print shops call the check before printing the *preflight*. This is that check for a 3D part.
@@ -9,10 +10,10 @@ Print shops call the check before printing the *preflight*. This is that check f
 |---|---|
 | **Printed Sizes** | Adds this printer's own sizes to your project: a layer, a line, and walls of 2, 3, 4 and 6 whole lines. Your sketches can use them |
 | **About Your Part** | Asks how your part will be printed and used. It suggests a print position and draws the layers on the model, and you decide. Then you write down the loads and the fits |
-| **Layers** | Cuts the model open at any layer, and draws the printed lines. Lines that will print in mid-air are red |
 | **Print Check** | Finds places on your part that may not print well, by [the print rules](https://github.com/dvystrcil/vt350/blob/main/platform/freecad/PRINT-RULES.md). Each finding is marked on the model |
-| **Add Printing Treatments** | Adds printing treatments to your project: pointed reliefs, slopes and chamfers, as ordinary Part Design features. Use it when you share the project itself |
+| **Layers** | Cuts the model open at any layer, and draws the printed lines. Lines that will print in mid-air are red |
 | **Export for Printing** | Makes the files for your slicer: the STL, the STEP and a receipt. It adds pointed reliefs, slopes and chamfers that help the part print, and checks the part first |
+| **Add Printing Treatments** | Adds printing treatments to your project: pointed reliefs, slopes and chamfers, as ordinary Part Design features. Use it when you share the project itself |
 
 ![Print Check in the dark and the light theme: a wall that is too thin beside a screw hole, marked in red on the model](docs/check.png)
 
@@ -47,13 +48,16 @@ from a package manager, Flatpak or Snap.
 4. Choose the chamfer on the top edges: the printer's size, or the same as the bed side. If an area has to keep its shape, turn off
    **Add slopes under overhangs**.
 5. Add the loads and the fits. The lines at the top say what is still missing.
-6. Click **OK**.
-7. Click **Layers**, and move the slider. **Next Layer With a Line in Mid-Air** takes you to the places to look at.
-8. Click **Print Check**. Click a finding in the list to see it on the model. Red findings need a fix. Orange findings are for you to judge.
+6. Click **OK**. **Print Check** opens.
+7. Click a finding in the list to see it on the model. Red findings need a fix. Orange findings are for you to judge.
    If an answer is missing, **Print Check** says which, and **Open the About Your Part Panel** takes you there.
+8. If a finding prints in mid-air, click **Show in Layers** to see its layer. Close **Layers** to come back.
 9. Repair the sketches, and click **Check Again**.
-10. Click **Export for Printing**, then **Create the Files**. They go to `<project>-print` beside your project.
+10. When nothing is left to fix, click **Export for Printing**, then **Create the Files**. They go to `<project>-print` beside your project.
 11. Slice the STL as it lies, and look at the preview.
+
+You can also open every panel by itself, from the toolbar. In **Layers**, move the slider to go through the part, or click
+**Next Layer With a Line in Mid-Air**.
 
 ![Print Check with answers missing in About Your Part: it names the print position, the loads and the fits](docs/check-note.png)
 

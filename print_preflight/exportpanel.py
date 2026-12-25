@@ -33,8 +33,10 @@ def keep(src, dst):
 
 
 class ExportPanel:
+    NAME = "Export for Printing"
+
     def __init__(self, doc):
-        self.doc = doc; self.tmp = None; self.form = W.QWidget(); self.form.setWindowTitle("Export for Printing"); self.form.setWindowIcon(QtGui.QIcon(where.icon("export"))); v = W.QVBoxLayout(self.form)
+        self.doc = doc; self.tmp = None; self.form = W.QWidget(); self.form.setWindowTitle(self.NAME); self.form.setWindowIcon(QtGui.QIcon(where.icon("export"))); v = W.QVBoxLayout(self.form)
         def text(): l = label(); v.addWidget(l); return l
         def button(name, f): b = W.QPushButton(name); b.clicked.connect(lambda *_: f()); v.addWidget(b); return b
         self.what = text()
