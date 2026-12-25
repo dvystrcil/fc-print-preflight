@@ -2,7 +2,7 @@
 # Does a plain copy of the workbench folder work, with no checkout around it? Needs FreeCAD and xvfb-run (Linux).
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-#   platform/freecad-workbench/tests/test_copy.sh [DIR]          FreeCAD as in partchain.sh: FREECAD_APPIMAGE, else the one it finds
+#   tests/test_copy.sh [DIR]          FreeCAD as in partchain.sh: FREECAD_APPIMAGE, else the one it finds
 #
 # Copies the folder into an empty FreeCAD user folder under DIR (default: a temporary one, deleted afterwards), and from there:
 #   1 makes a print profile with printer.py's starting values, runs partchain.sh on the example, and compares its receipt. Then again with another copy installed
@@ -15,7 +15,7 @@ SRC="$(cd "$(dirname "$0")/.." && pwd)"; source "$SRC/find_freecad.sh"; WHY="$(f
 if (( ${#FREECAD[@]} == 2 )); then APP="${FREECAD[0]}"; else APP="$(dirname "${FREECAD[0]}")/freecad"; fi; [[ -x "$APP" ]] || fail "no FreeCAD with a window: set FREECAD_APPIMAGE to an AppImage"
 if [[ -n "${1:-}" ]]; then D="$(realpath -m "$1")"; [[ ! -e "$D" ]] || fail "$D is already there"; mkdir -p "$D"; else D="$(mktemp -d)"; trap 'rm -rf "$D"' EXIT; fi
 mkdir -p "$D/user/Mod" "$D/shots" "$D/part"; cp -r "$SRC" "$D/user/Mod/PrintPreflight"
-WB="$D/user/Mod/PrintPreflight"; find "$WB" -name __pycache__ -prune -exec rm -r {} +
+WB="$D/user/Mod/PrintPreflight"; rm -rf "$WB/.git"; find "$WB" -name __pycache__ -prune -exec rm -r {} +
 LOST="$(find "$WB" -type l)"; [[ -z "$LOST" ]] || fail "the copy holds links: $LOST"
 python3 "$WB/print_preflight/printer.py" "$D/printer.json"
 export FREECAD_USER_HOME="$D/user" PRINT_PROFILE="$D/printer.json" WB_SHOTS="$D/shots" WB_COPY="$WB"; cd /

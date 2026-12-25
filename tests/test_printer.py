@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The printer's numbers from a few questions (print_preflight/printer.py, vt350#465). Run: python3 platform/freecad-workbench/tests/test_printer.py"""
+"""The printer's numbers from a few questions (print_preflight/printer.py, vt350#465). Run: python3 tests/test_printer.py"""
 import json, os, subprocess, sys, tempfile, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, ".."))

@@ -2,8 +2,8 @@
 # FreeCAD settings (FREECAD_USER_HOME), never yours:
 #
 # From a checkout (test_copy.sh runs it in a plain copy instead):
-#   D=$(mktemp -d); FREECAD_USER_HOME=$D WB_SHOTS=$D xvfb-run -a -s "-screen 0 1312x860x24" $APP -M $PWD/platform/freecad-workbench \
-#       $PWD/platform/freecad-workbench/tests/test_workbench_gui.py        # result in $D/result.txt, screenshots beside it. Clicks need libXtst
+#   D=$(mktemp -d); FREECAD_USER_HOME=$D WB_SHOTS=$D xvfb-run -a -s "-screen 0 1312x860x24" $APP -M $PWD \
+#       $PWD/tests/test_workbench_gui.py        # result in $D/result.txt, screenshots beside it. Clicks need libXtst
 import ctypes, hashlib, json, os, re, shutil, sys, tempfile, time, traceback, unittest
 
 import FreeCAD as App, FreeCADGui as Gui, Part

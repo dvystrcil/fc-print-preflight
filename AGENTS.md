@@ -1,0 +1,34 @@
+# AGENTS.md: notes for people and AI tools that change this repository
+
+Print Preflight is a FreeCAD workbench. `README.md` says what it does and how to install it.
+
+## What's where
+
+- `InitGui.py`, `print_preflight/`: the buttons and panels.
+- `print_preflight/chain/`: the checks and treatments. They work without the window too.
+- `partchain.sh`, `printcheck.sh`: the same checks from a terminal.
+- `example/`: a hook to try it on. `tests/`: the tests.
+- [The print rules](https://github.com/dvystrcil/vt350/blob/main/platform/freecad/PRINT-RULES.md) are in the vt350 repository. Change a rule there first,
+  then the code here.
+
+## Tests
+
+1. **Without FreeCAD:** `tests/run_plain.sh`. CI runs these.
+2. **With FreeCAD, without its window:** `$APP freecadcmd $PWD/tests/test_partchain_fc.py`, and the same for the other `tests/*_fc.py`. `$APP` is a FreeCAD
+   26.3 AppImage.
+3. **The window tests, in a clean copy:** `WB_TIMEOUT=900 tests/test_copy.sh`. It needs `xvfb-run`, and takes about ten minutes.
+
+CI has no FreeCAD, so say in the pull request which of 2 and 3 you ran.
+
+## Rules
+
+- **The folder stands on its own.** It uses only FreeCAD, Python, numpy and shapely, and nothing outside this folder. `tests/test_standalone.py` checks it.
+- **Five modules in `chain/` are used by other projects by their bare name** (`SHARED` in that test). They import none of the others.
+- **One name for each button and panel,** in title case. `tests/test_names.py` keeps old names out.
+- Write what a person reads in plain words, and say what to do next.
+- Get a 3D view with `marks.canvas()`, never with `view.graphicsView()`: FreeCAD can crash later (vt350#491).
+
+## Releases
+
+vt350 holds a fixed copy of one release in `platform/freecad-workbench`. Its CI fails when that copy differs from the release. So change the code here, make a
+release (the version is in `package.xml`, the tag is `v` and that version), then move vt350 to it with a pull request there.

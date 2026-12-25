@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for receipt.py (vt350#450). Run: python3 platform/freecad-workbench/tests/test_receipt.py"""
+"""Tests for receipt.py (vt350#450). Run: python3 tests/test_receipt.py"""
 import copy
 import os
 import sys

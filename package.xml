@@ -3,10 +3,10 @@
   <name>Print Preflight</name>
   <description>Get a part ready for 3D printing: say how it is printed and used, check it against the print rules, see each problem on the model</description>
   <version>0.1.0</version>
-  <date>2026-12-22</date>
+  <date>2026-12-25</date>
   <maintainer email="nomail@freecad.org">dvystrcil</maintainer>
   <license file="LICENSE">GPL-3.0-or-later</license>
-  <url type="repository" branch="main">https://github.com/dvystrcil/vt350</url>
+  <url type="repository" branch="main">https://github.com/dvystrcil/fc-print-preflight</url>
   <content>
     <workbench>
       <classname>PrintPreflightWorkbench</classname>

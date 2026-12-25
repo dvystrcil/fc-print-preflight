@@ -1,11 +1,11 @@
 # Tests for treatment.py (the points and print chamfers as features in the project itself, vt350#453). Needs FreeCAD:
 #
-#   $APP freecadcmd $PWD/platform/freecad-workbench/tests/test_treatment_fc.py     # prints "Ran N tests" + "OK"/"FAILED", exit 0/1
+#   $APP freecadcmd $PWD/tests/test_treatment_fc.py     # prints "Ran N tests" + "OK"/"FAILED", exit 0/1
 #
 # Not in CI (no FreeCAD there). It never loads the workbench: what it opens, a person without it can open.
 import json, os, shutil, sys, tempfile, traceback, unittest, zipfile
 
-HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.path.join(os.environ["VT350_REPO"], "platform/freecad-workbench/tests")
+HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.path.join(os.environ["PREFLIGHT_REPO"], "tests")
 sys.path.insert(0, os.path.join(HERE, ".."))
 import FreeCAD, Part
 from print_preflight import printer

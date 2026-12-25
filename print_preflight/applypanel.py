@@ -1,4 +1,4 @@
-"""The Add Printing Treatments panel: the points, slopes and print chamfers as ordinary features in the project (platform/chain/treatment.py), so a
+"""The Add Printing Treatments panel: the points, slopes and print chamfers as ordinary features in the project (chain/treatment.py), so a
 shared file has them for anybody with FreeCAD. One undo takes them out. It never saves the project."""
 import FreeCAD as App
 import FreeCADGui as Gui

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tests for noteform.py, the logic behind the About Your Part panel (no FreeCAD, no window).
 
-Run: python3 platform/freecad-workbench/tests/test_noteform.py
+Run: python3 tests/test_noteform.py
 """
 import json
 import os

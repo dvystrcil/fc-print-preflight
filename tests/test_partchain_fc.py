@@ -1,11 +1,11 @@
 # Tests for partchain.py (a FreeCAD project through the print chain, vt350#450). Needs FreeCAD:
 #
-#   $APP freecadcmd $PWD/platform/freecad-workbench/tests/test_partchain_fc.py     # prints "Ran N tests" + "OK"/"FAILED", exit 0/1
+#   $APP freecadcmd $PWD/tests/test_partchain_fc.py     # prints "Ran N tests" + "OK"/"FAILED", exit 0/1
 #
 # Not in CI (no FreeCAD there); receipt.py and print-rules.py are.
 import json, os, sys, tempfile, traceback, unittest
 
-HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.path.join(os.environ["VT350_REPO"], "platform/freecad-workbench/tests")
+HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.path.join(os.environ["PREFLIGHT_REPO"], "tests")
 sys.path.insert(0, os.path.join(HERE, ".."))
 import FreeCAD, Mesh, Part
 from print_preflight import printer

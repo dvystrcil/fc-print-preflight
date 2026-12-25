@@ -1,4 +1,4 @@
-"""The About Your Part panel. It suggests a print direction (platform/freecad/orient.py) and draws the layers on the
+"""The About Your Part panel. It suggests a print direction (chain/orient.py) and draws the layers on the
 model; the person decides. What it saves is noteform.build(); what is still missing comes from printnote.problems()."""
 import math
 import os

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""find_freecad.sh with stand-ins for FreeCAD. Plain python3 and bash. Run: python3 platform/freecad-workbench/tests/test_find_freecad.py"""
+"""find_freecad.sh with stand-ins for FreeCAD. Plain python3 and bash. Run: python3 tests/test_find_freecad.py"""
 import os, shutil, subprocess, tempfile, unittest
 
 WB = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

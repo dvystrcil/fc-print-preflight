@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Tests for printnote.py: plain python3, no FreeCAD (CI: .github/workflows/refresh-chain.yml).
-#   python3 platform/freecad/test_printnote.py
+#   python3 tests/test_printnote.py
 import math, os, random, sys, unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))

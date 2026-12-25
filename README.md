@@ -24,14 +24,14 @@ You need FreeCAD 26.3. Everything else is in this folder.
 1. In FreeCAD, open the Python console (View → Panels → Python console).
 2. Type `App.getUserAppDataDir()`. It prints your FreeCAD data folder.
 3. Close FreeCAD.
-4. Copy this folder (`platform/freecad-workbench`) to `Mod/PrintPreflight` in your FreeCAD data folder. Make the `Mod` folder if it isn't there.
-5. Start FreeCAD, and choose **Print Preflight** in the workbench list.
-6. Click any of its buttons. The first time, it asks for your printer settings (below).
+4. Download [the newest release](https://github.com/dvystrcil/fc-print-preflight/releases/latest) (**Source code (zip)**), and unpack it.
+5. Rename the unpacked folder to `PrintPreflight`, and move it into the `Mod` folder in your FreeCAD data folder. Make the `Mod` folder if it isn't there.
+6. Start FreeCAD, and choose **Print Preflight** in the workbench list.
+7. Click any of its buttons. The first time, it asks for your printer settings (below).
 
 To remove it, delete `Mod/PrintPreflight`.
 
-**From a checkout of the VT350's repository:** make `Mod/PrintPreflight` a link to `platform/freecad-workbench`. The workbench then
-follows the checkout. It uses the VT350's numbers and doesn't ask, until you choose others.
+**With git:** clone this repository, and make `Mod/PrintPreflight` a link to the clone. A `git pull` then updates the workbench. Restart FreeCAD after it.
 
 **What was tried:** Linux with FreeCAD 26.3 (the AppImage). A copy in an empty FreeCAD user folder ran About Your Part, the check, the export
 and Add Printing Treatments ([`tests/test_copy.sh`](tests/test_copy.sh)). **Not tried:** Windows, macOS, other FreeCAD versions, and FreeCAD
@@ -109,8 +109,8 @@ stay as it is, choose *Use my slicer's supports*. Then a place that starts in mi
 **How it suggests a direction:** no load may pull the layers apart, and then the fewest overhangs win
 ([rule 1](https://github.com/dvystrcil/vt350/blob/main/platform/freecad/PRINT-RULES.md)). Until you add the loads, it judges the shape alone: it leaves out the directions
 whose smallest layer is under half of the best one's, because a print splits there first. It can't see which face must
-look good, or which fit matters. Before any loads are given, its first choice matched the way 26 of 33 parts in this
-repository are printed, and one of its first three matched 31.
+look good, or which fit matters. Before any loads are given, its first choice matched the way 26 of 33 parts of
+[the VT350](https://github.com/dvystrcil/vt350) are printed, and one of its first three matched 31.
 
 **Your printer:** the first button you click opens **Printer Settings**. It starts with the usual values for a 0.4 mm nozzle, and says where to
 find each one: the nozzle, the two line widths, the layer height, the bed and the print height. The print height may stay empty:
@@ -140,3 +140,16 @@ makes one, and `--help` shows its options. `partchain.sh --help` says the rest.
 - On the same computer it writes the same STL and receipt as [`partchain.sh`](partchain.sh), which reads the same About Your Part file. The two
   STEP files hold the same shape, written a little differently.
 - FreeCAD waits while the check runs: a second or two for a small part, longer for a complex one.
+
+## Where it comes from
+
+Print Preflight was made for the parts of [the VT350](https://github.com/dvystrcil/vt350), a 3D printer. The print rules and the description of
+the print chain are still there, and the links above go to them. `vt350#453` in the code or the history is an issue in that repository.
+
+## Change it
+
+[`AGENTS.md`](AGENTS.md) says how to run the tests. The ones that need no FreeCAD also run on every pull request.
+
+## License
+
+GPL-3.0-or-later, see [`LICENSE`](LICENSE). Copyright 2026 Daniel Vystrcil.

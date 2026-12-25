@@ -94,7 +94,7 @@ def classify(sh, up, flank_deg, apex, overhang_deg, exclude=None):
 
 
 def exact(sh, up, flank_deg, apex, overhang_deg, exclude=None):
-    """the cutters as numbers, not rounded, to draw them as sketches (platform/chain/treatment.py): [dict(kind "point": start,
+    """the cutters as numbers, not rounded, to draw them as sketches (treatment.py): [dict(kind "point": start,
     axis, r, length, apex | kind "cone": start, axis, r, r_in, height; centre: the bore's middle)]"""
     return [x for _, cut, x in _classify(sh, up, flank_deg, apex, overhang_deg, exclude) if cut is not None]
 

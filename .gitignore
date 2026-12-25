@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+# FreeCAD's backups of a saved project
+*.FCBak
