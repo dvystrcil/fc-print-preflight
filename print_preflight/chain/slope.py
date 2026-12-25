@@ -12,7 +12,7 @@ reduces tool head moves. Generic: any part, any print direction.
 - No slope where it would do harm or can't work: over or in front of a hole, in a space closed all round (a screw head's recess),
   under a bridge held at both ends, all round a post, with no whole wall beside it. Each slope is tried on the part itself, and only
   kept if the part stays one valid solid and the place doesn't hang any more.
-- It knows holes, not every space that must stay free: a person leaves a place out with an exception in the About your part file (rule "slope").
+- It knows holes, not every space that must stay free: a person leaves a place out with an exception in the About Your Part file (rule "slope").
 Never saves anything; the input is untouched. Test: test_slope_fc.py.
 """
 import math

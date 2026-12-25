@@ -1,4 +1,5 @@
-"""The Print check panel: run the chain on a copy of the open project, list what it found, and mark each place on the model."""
+"""The Print Check panel: run the chain on a copy of the open project, list what it found, and mark each place on the model."""
+import html
 import os
 import tempfile
 
@@ -43,8 +44,36 @@ def label(bold=False):
     return l
 
 
+def _light(c): return sum(w * (v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4) for w, v in zip((0.2126, 0.7152, 0.0722), c.getRgbF()[:3]))
+
+
+class Said(W.QLabel):
+    """a result, with the lines that need a fix in bold red. Print Check and Export for Printing use the same"""
+    REDS = [QtGui.QColor(c) for c in ("#c62828", "#a31212", "#ff6b6b", "#ff9d96", "#ffc2bc", "#ffcfca")]
+
+    def __init__(self, bold=False):
+        super().__init__(); self.setWordWrap(True); self.setMinimumWidth(60); self.what, self.warn = "", (); self.say("")
+        if bold: f = self.font(); f.setBold(True); self.setFont(f)
+
+    def say(self, text, *warn):
+        """warn: the lines of text to draw in red"""
+        self.what, self.warn = text, warn
+        if not warn: self.setTextFormat(QtCore.Qt.PlainText); self.setText(text); return
+        line = lambda t: f'<span style="color: {self.red()}; font-weight: bold">{html.escape(t, False)}</span>' if t in warn else html.escape(t, False)
+        self.setTextFormat(QtCore.Qt.RichText); self.setText("<br>".join(map(line, text.split("\n"))))
+
+    def red(self):
+        """the first red that can be read here: a theme's background is known only from the picture"""
+        w = self.window(); back = _light(w.grab(QtCore.QRect(self.mapTo(w, QtCore.QPoint(0, 0)), QtCore.QSize(1, 1))).toImage().pixelColor(0, 0))
+        far = lambda c: (max(_light(c), back) + 0.05) / (min(_light(c), back) + 0.05); return next((c for c in self.REDS if far(c) >= 5), max(self.REDS, key=far)).name()
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        if self.warn: QtCore.QTimer.singleShot(0, self, lambda: self.say(self.what, *self.warn))      # said before it was in the window
+
+
 def open_note(doc, part, back):
-    """swap this form for the About your part panel, and come back when that closes. Later, not now: the button that asks is in the form that goes"""
+    """swap this form for the About Your Part panel, and come back when that closes. Later, not now: the button that asks is in the form that goes"""
     def go():
         from .notepanel import NotePanel
         Gui.Control.closeDialog(); Gui.Control.showDialog(NotePanel(doc, part, lambda: QtCore.QTimer.singleShot(0, lambda: Gui.Control.showDialog(back(doc)))))
@@ -65,39 +94,40 @@ class _Room(W.QStyledItemDelegate):
 
 
 class CheckPanel:
-    WHAT = "Print check finds places on your part that may not print well. It uses the settings you chose in the About your part panel. This will not alter your part."
+    WHAT = "Print Check finds places on your part that may not print well. It uses the settings you chose in the About Your Part panel. This will not alter your part."
 
     shown = None
 
     def __init__(self, doc):
         CheckPanel.shown = self
         self.doc, self.marks, self.found = doc, Findings(doc), []
-        self.form = W.QWidget(); self.form.setWindowTitle("Print check"); v = W.QVBoxLayout(self.form)
-        what = label(); what.setText(self.WHAT); v.addWidget(what); self.head = label(True); v.addWidget(self.head)
+        self.form = W.QWidget(); self.form.setWindowTitle("Print Check"); self.form.setWindowIcon(QtGui.QIcon(where.icon("check"))); v = W.QVBoxLayout(self.form)
+        what = label(); what.setText(self.WHAT); v.addWidget(what); self.head = Said(True); v.addWidget(self.head)
         # one plain column that wraps: no table, because its headings can't be read in every theme and its cells cut the text off
         self.list = W.QListWidget(); self.list.setWordWrap(True); self.list.setTextElideMode(QtCore.Qt.ElideNone); self.list.setResizeMode(W.QListView.Adjust); self.list.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
         self.list.setSpacing(2); self.room = _Room(self.list); self.list.setItemDelegate(self.room)
         self.list.setStyleSheet("QListWidget::item:selected { background: #1f5fa8; color: white; }")      # a theme's own can be white on pale blue
         self.list.setMinimumHeight(220); self.list.currentRowChanged.connect(self.pick); v.addWidget(self.list)
         self.key = label(); self.key.setText("Click a finding to see it on the model. Red findings need a fix. Orange findings are for you to judge."); v.addWidget(self.key)
-        self.hold = W.QGroupBox("Areas that need support"); q = W.QVBoxLayout(self.hold); l = label(); l.setText(nf.SUPPORT_WHY); q.addWidget(l); l = label(); l.setText("How will you support these areas?"); q.addWidget(l); self.asks = W.QVBoxLayout(); q.addLayout(self.asks); v.addWidget(self.hold)
-        self.note = W.QGroupBox("About your part isn't finished"); q = W.QVBoxLayout(self.note); self.gaps = label(); q.addWidget(self.gaps); v.addWidget(self.note)
-        self.fill = W.QPushButton("Open the About your part panel"); self.fill.clicked.connect(lambda *_: self.to_note()); q.addWidget(self.fill)
-        row = W.QHBoxLayout(); v.addLayout(row); b = W.QPushButton("Check again"); b.clicked.connect(lambda *_: self.run()); row.addWidget(b)
-        b = W.QPushButton("Printer settings..."); b.clicked.connect(lambda *_: self.choose()); row.addWidget(b)
+        self.hold = W.QGroupBox("Areas That Need Support"); q = W.QVBoxLayout(self.hold); l = label(); l.setText(nf.SUPPORT_WHY); q.addWidget(l); l = label(); l.setText("How will you support these areas?"); q.addWidget(l); self.asks = W.QVBoxLayout(); q.addLayout(self.asks); v.addWidget(self.hold)
+        self.note = W.QGroupBox("About Your Part Isn't Finished"); q = W.QVBoxLayout(self.note); self.gaps = label(); q.addWidget(self.gaps); v.addWidget(self.note)
+        self.fill = W.QPushButton("Open the About Your Part Panel"); self.fill.clicked.connect(lambda *_: self.to_note()); q.addWidget(self.fill)
+        row = W.QHBoxLayout(); v.addLayout(row); b = W.QPushButton("Check Again"); b.clicked.connect(lambda *_: self.run()); row.addWidget(b)
+        b = W.QPushButton("Printer Settings"); b.clicked.connect(lambda *_: self.choose()); row.addWidget(b)
         self.printer = label(); v.addWidget(self.printer); v.addStretch(); self.run()
 
     def run(self):
         W.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor); p = where.profile(); self.printer.setText(f"Printer settings: {os.path.basename(p)}"); self.printer.setToolTip(p)
         self.marks.clear(); self.list.clear(); self.found = []; self.receipts = []; self.show()
         try: self.receipts = check(self.doc, p)
-        except Exception as e: self.head.setText(f"Print check stopped with an error, so your part isn't checked: {type(e).__name__}: {e}"); App.Console.PrintError(f"Print Preflight: {type(e).__name__}: {e}\n"); return
+        except Exception as e: bad = f"Print Check stopped with an error, so your part isn't checked: {type(e).__name__}: {e}"; self.head.say(bad, *bad.split("\n")); App.Console.PrintError(f"Print Preflight: {type(e).__name__}: {e}\n"); return
         finally: W.QApplication.restoreOverrideCursor()
         self.show(); self.draw(-1)
 
     def show(self):
         many = len(self.receipts) > 1; vs = [(r, nf.verdict(r)) for r in self.receipts]; name = lambda r, sep: r["part"] + sep if many else ""
-        self.head.setText("\n".join(name(r, ". ") + v["shape"] for r, v in vs))
+        go = all(r["result"] == "OK" for r in self.receipts)      # one part that needs a fix holds the others up too
+        lines = [(name(r, ". ") + v["shape"] + (" " + v["go"] if go else ""), v["problems"] or any(f["rule"] != "note" for f in r["fails"])) for r, v in vs]; self.head.say("\n".join(t for t, _ in lines), *(t for t, fix in lines if fix))
         for r, v in vs:
             for text in v["problems"]: self.add(name(r, ": ") + text, None, RED)
             fs = [(f, colour) for key, colour in (("fails", RED), ("warns", ORANGE)) for f in r[key] if f["rule"] != "note"]
@@ -105,8 +135,8 @@ class CheckPanel:
         for w in (self.list, self.key): w.setVisible(bool(self.found))
         self.ask([(r["part"], nf.support(r)) for r in self.receipts if nf.support(r) is not None], many)
         gaps = [(r, v) for r, v in vs if v["gaps"]]; self.part = next((r["part"] for r, v in vs if v["gaps"] or v["problems"]), None); self.note.setVisible(self.part is not None)
-        self.note.setTitle("About your part isn't finished" if gaps else "A load pulls the layers apart"); self.gaps.setVisible(bool(gaps))
-        self.gaps.setText("\n\n".join((["This isn't a fault in your part. These entries are still missing in the About your part panel:"] if gaps else []) + [name(r, ": ") + g for r, v in gaps for g in v["gaps"]]))
+        self.note.setTitle("About Your Part Isn't Finished" if gaps else "A Load Pulls the Layers Apart"); self.gaps.setVisible(bool(gaps))
+        self.gaps.setText("\n\n".join((["This isn't a fault in your part. These entries are still missing in the About Your Part panel:"] if gaps else []) + [name(r, ": ") + g for r, v in gaps for g in v["gaps"]]))
 
     def add(self, text, at, colour):
         i = W.QListWidgetItem(text); m = QtGui.QPixmap(12, 12); m.fill(QtGui.QColor.fromRgbF(*colour)); i.setIcon(QtGui.QIcon(m)); self.list.addItem(i); self.found.append((at, colour))

@@ -1,4 +1,4 @@
-"""The Prepare and export panel: the whole chain on the saved project. The STL, the STEP and the receipt go to <project>-print/ beside
+"""The Export for Printing panel: the whole chain on the saved project. The STL, the STEP and the receipt go to <project>-print/ beside
 it, the same as partchain.sh writes. A part that breaks a rule gets no files unless the person asks for them."""
 import os
 import shutil
@@ -9,7 +9,7 @@ import FreeCADGui as Gui
 from PySide import QtCore, QtGui, QtWidgets as W
 
 from . import noteform as nf, where
-from .checkpanel import all_notes, label, notes, open_note
+from .checkpanel import Said, all_notes, label, notes, open_note
 
 
 def folder(doc): return os.path.splitext(doc.FileName)[0] + "-print"
@@ -34,40 +34,44 @@ def keep(src, dst):
 
 class ExportPanel:
     def __init__(self, doc):
-        self.doc = doc; self.tmp = None; self.form = W.QWidget(); self.form.setWindowTitle("Prepare and export"); v = W.QVBoxLayout(self.form)
+        self.doc = doc; self.tmp = None; self.form = W.QWidget(); self.form.setWindowTitle("Export for Printing"); self.form.setWindowIcon(QtGui.QIcon(where.icon("export"))); v = W.QVBoxLayout(self.form)
         def text(): l = label(); v.addWidget(l); return l
         def button(name, f): b = W.QPushButton(name); b.clicked.connect(lambda *_: f()); v.addWidget(b); return b
         self.what = text()
-        self.go = button("", self.run); self.state = text(); self.anyway = button("Save the files anyway", self.write); self.anyway.hide()
-        self.note = button("Open the About your part panel", lambda: open_note(doc, self.part, ExportPanel)); self.note.hide(); self.part = None
-        self.folder = button("Open the folder", lambda: QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(folder(doc)))); self.printer = text(); v.addStretch(); self.look()
+        self.go = button("", self.run); self.state = Said(); v.addWidget(self.state); self.anyway = button("Save the Files Anyway", self.write); self.anyway.hide()
+        self.note = button("Open the About Your Part Panel", lambda: open_note(doc, self.part, ExportPanel)); self.note.hide(); self.part = None
+        self.folder = button("Open the Folder", lambda: QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(folder(doc)))); self.printer = text(); v.addStretch(); self.look()
 
     def look(self):
         self.what.setText(nf.export_words(all_notes(self.doc)))
-        p = where.profile(); self.printer.setText(f"Printer settings: {os.path.basename(p)}. To change them, open Print check and click Printer settings..."); self.printer.setToolTip(p); self.folder.setEnabled(os.path.isdir(folder(self.doc)))
-        self.go.setText("Save the project and create the files" if Gui.getDocument(self.doc.Name).Modified else "Create the files")
+        p = where.profile(); self.printer.setText(f"Printer settings: {os.path.basename(p)}. To change them, open Print Check and click Printer Settings."); self.printer.setToolTip(p); self.folder.setEnabled(os.path.isdir(folder(self.doc)))
+        self.go.setText("Save the Project and Create the Files" if Gui.getDocument(self.doc.Name).Modified else "Create the Files")
 
     def run(self):
         self.drop(); self.anyway.hide(); self.note.hide(); self.receipts = []; W.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
         try:
             if Gui.getDocument(self.doc.Name).Modified: self.doc.save(); Gui.getDocument(self.doc.Name).Modified = False
             self.tmp = tempfile.TemporaryDirectory(prefix="print-preflight-"); self.receipts, self.made = make(self.doc, where.profile(), self.tmp.name)
-        except Exception as e: self.state.setText(f"Prepare and export stopped with an error, so no files were saved: {type(e).__name__}: {e}"); App.Console.PrintError(f"Print Preflight: {type(e).__name__}: {e}\n"); self.look(); return
+        except Exception as e: bad = f"Export for Printing stopped with an error, so no files were saved: {type(e).__name__}: {e}"; self.state.say(bad, *bad.split("\n")); App.Console.PrintError(f"Print Preflight: {type(e).__name__}: {e}\n"); self.look(); return
         finally: W.QApplication.restoreOverrideCursor()
         if all(r["result"] == "OK" for r in self.receipts): self.write(); return
         stl = os.path.isdir(self.made) and any(n.endswith(".stl") for n in os.listdir(self.made)); self.anyway.setVisible(stl)
         vs = [nf.verdict(r) for r in self.receipts]; self.part = next((r["part"] for r, v in zip(self.receipts, vs) if v["missing"] or v["problems"]), None); self.note.setVisible(self.part is not None)
-        look = "\nOpen Print check to see each finding on the model." if any(f["rule"] != "note" for r in self.receipts for f in r["fails"]) else ""
+        look = "\nOpen Print Check to see each finding on the model." if any(f["rule"] != "note" for r in self.receipts for f in r["fails"]) else ""
         old = "\nThe files in the folder are from an earlier export." if os.path.isdir(folder(self.doc)) else ""
-        self.state.setText("\n".join(map(nf.headline, self.receipts)) + "\n\nNo files were saved." + look + old); self.look()
+        self.state.say("\n".join(map(nf.headline, self.receipts)) + "\n\nNo files were saved." + look + old, *self.refused()); self.look()
+
+    def refused(self):
+        """the lines that say a part isn't ready"""
+        return [nf.headline(r).split("\n")[0] for r in self.receipts if r["result"] != "OK"]
 
     def write(self):
         bad = any(r["result"] != "OK" for r in self.receipts)
         try: names = keep(self.made, folder(self.doc))
-        except OSError as e: self.state.setText(f"The files can't be saved: {e}"); return
+        except OSError as e: bad = f"The files can't be saved: {e}"; self.state.say(bad, *bad.split("\n")); return
         self.anyway.hide(); self.note.hide(); self.drop(); size = lambda r: "The printed part measures {:.1f} x {:.1f} x {:.1f} mm.".format(*r["measured"]["size"]) if r.get("measured") else ""
-        self.state.setText("\n".join(f"{nf.headline(r)}\n{size(r)}\n{nf.top_words(r)}" + (f"\n\n{nf.support_words(r)}" if nf.support_words(r) else "") + "".join("\n" + nf.finding(f, False) for f in r["warns"] if f["rule"] == "treatment") for r in self.receipts) + f"\n\nSaved in the folder {os.path.basename(folder(self.doc))}:\n" + "\n".join(names) +
-                           ("\n\nThis export has findings that need a fix, so its receipt says FAILED." if bad else "\n\nOpen the STL in your slicer. It is already the right way up.")); self.look()
+        self.state.say("\n".join(f"{nf.headline(r)}\n{size(r)}\n{nf.top_words(r)}" + (f"\n\n{nf.support_words(r)}" if nf.support_words(r) else "") + "".join("\n" + nf.finding(f, False) for f in r["warns"] if f["rule"] == "treatment") for r in self.receipts) + f"\n\nSaved in the folder {os.path.basename(folder(self.doc))}:\n" + "\n".join(names) +
+                           ("\n\nThis export has findings that need a fix, so its receipt says FAILED." if bad else "\n\nOpen the STL in your slicer. It is already the right way up."), *self.refused()); self.look()
 
     def drop(self):
         if self.tmp: self.tmp.cleanup(); self.tmp = None

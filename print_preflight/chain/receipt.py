@@ -1,6 +1,6 @@
 """The receipt a part gets from the print chain (partchain.sh), and how two of them compare. Plain python3; no FreeCAD.
 
-A receipt says what went in (the project, its About your part file, the printer's numbers), what came out (the STL's sha256, the
+A receipt says what went in (the project, its About Your Part file, the printer's numbers), what came out (the STL's sha256, the
 size, volume and area) and every finding. print-rules.py reads it in CI; `partchain.sh --expect` compares a run with an
 earlier one, so two people can see that they got the same part.
 """
@@ -12,8 +12,8 @@ SIZE = 0.01                # mm, each side
 
 
 # what older receipts say -> what the chain says now. Both mean the same, so an older receipt still compares and reads as before
-OLD = (("no print note", "no About your part file"), ("Slopes are turned off in the print note", "Slopes are turned off in the About your part file"),
-       ("the print note changed", "the answers in About your part changed"))
+OLD = (("no print note", "no About Your Part file"), ("Slopes are turned off in the print note", "Slopes are turned off in the About Your Part file"),
+       ("the print note changed", "the answers in About Your Part changed"), ("About your part", "About Your Part"))
 
 
 def today(text):
@@ -44,7 +44,7 @@ def differences(a, b):
     for k in ("fails", "warns"):
         if _found(a, k) != _found(b, k): out.append(f"{k}: {_found(a, k)} -> {_found(b, k)}")
     if a.get("profile") != b.get("profile"): out.append("the printer's numbers (profile) differ")
-    if a.get("note") != b.get("note"): out.append("the answers in About your part (note) differ")
+    if a.get("note") != b.get("note"): out.append("the answers in About Your Part (note) differ")
     ma, mb = a.get("measured") or {}, b.get("measured") or {}
     for k in ("volume", "area"):
         x, y = ma.get(k), mb.get(k)

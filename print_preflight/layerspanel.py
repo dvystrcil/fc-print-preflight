@@ -4,7 +4,7 @@ import os
 
 import FreeCAD as App
 import FreeCADGui as Gui
-from PySide import QtCore, QtWidgets as W
+from PySide import QtCore, QtGui, QtWidgets as W
 
 from . import noteform as nf, where
 from .checkpanel import all_notes
@@ -15,14 +15,14 @@ class LayersPanel:
     def __init__(self, doc):
         self.doc, self.parts, self.marks, self.s, self.profile = doc, where.chain().parts(doc), OneLayer(doc), None, where.chain().rc.load(where.profile())
         self.most = float(self.profile.get("air", {}).get("max_strand", 5.0))
-        self.form = W.QWidget(); self.form.setWindowTitle("Layers"); v = W.QVBoxLayout(self.form)
+        self.form = W.QWidget(); self.form.setWindowTitle("Layers"); self.form.setWindowIcon(QtGui.QIcon(where.icon("layers"))); v = W.QVBoxLayout(self.form)
         self.part = W.QComboBox(); self.part.addItems([o.Label for o, _ in self.parts]); self.part.setVisible(len(self.parts) > 1); v.addWidget(self.part)
         def text(): l = W.QLabel(); l.setWordWrap(True); l.setMinimumWidth(60); v.addWidget(l); return l
         text().setText(nf.layers_words(all_notes(doc))); self.way = text(); row = W.QHBoxLayout(); v.addLayout(row)
         self.slider = W.QSlider(QtCore.Qt.Horizontal); self.slider.setPageStep(10); row.addWidget(self.slider, 1); self.box = W.QSpinBox(); row.addWidget(self.box)
-        self.words = text(); self.next = W.QPushButton("Next layer with a line in mid-air"); self.next.clicked.connect(lambda *_: self.go_next()); v.addWidget(self.next)
-        self.above = W.QPushButton("Look from above the bed"); self.above.clicked.connect(lambda *_: self.look_down()); v.addWidget(self.above)
-        text().setText("Orange lines are the walls. Blue is a strip too thin for a whole line. Red lines have nothing under them. Grey is the inside, which your slicer fills.")
+        self.words = text(); self.next = W.QPushButton("Next Layer With a Line in Mid-Air"); self.next.clicked.connect(lambda *_: self.go_next()); v.addWidget(self.next)
+        self.above = W.QPushButton("Look From Above the Bed"); self.above.clicked.connect(lambda *_: self.look_down()); v.addWidget(self.above)
+        text().setText("Orange lines are the walls. Blue is a strip too thin for a whole line. Red lines will print in mid-air. Grey is the inside, which your slicer fills.")
         text().setText("This is a close estimate. Your slicer's preview shows the real lines, with bridges and seams."); v.addStretch()
         self.slider.valueChanged.connect(self.box.setValue); self.box.valueChanged.connect(self.slider.setValue); self.slider.valueChanged.connect(lambda n: self.show(n - 1))
         self.part.currentIndexChanged.connect(self.load); self.load(0)
@@ -43,12 +43,12 @@ class LayersPanel:
 
     def slice(self, i):
         ch = where.chain(); layers = ch.layers
-        note = self.note(i); own = ch.tr.look(self.parts[i][0], note, self.profile); sh = own["shape"] if own else self.parts[i][0].Shape.copy(); up = ch.pn._vec(note.get("up")); said = "You chose this in the About your part panel."
+        note = self.note(i); own = ch.tr.look(self.parts[i][0], note, self.profile); sh = own["shape"] if own else self.parts[i][0].Shape.copy(); up = ch.pn._vec(note.get("up")); said = "You chose this in the About Your Part panel."
         if len(sh.Solids) != 1: raise ValueError(f"the part must be one solid, and it is {len(sh.Solids)}")
         if up is None:
             o = where.orient(); found = o.rank(o.triangles(sh), overhang_deg=float(self.profile["teardrop"]["overhang_deg"]), bed=self.profile.get("bed_mm"), high=self.profile.get("height_mm"))
-            if not found: raise ValueError("no print position was found. Choose one in the About your part panel first")
-            up = found[0]["up"]; said = "This is a suggestion. You can choose another one in the About your part panel."
+            if not found: raise ValueError("no print position was found. Choose one in the About Your Part panel first")
+            up = found[0]["up"]; said = "This is a suggestion. You can choose another one in the About Your Part panel."
         self.up = tuple(up)
         try: new = sh.Solids[0] if own and own["by_hand"] else ch.prepare(sh.Solids[0], App.Vector(*self.up), note, self.profile, own and own["off"])[0]
         finally: App.setActiveDocument(self.doc.Name)          # the chamfers are cut in a project of their own, which closes after: without this no button works
@@ -65,7 +65,7 @@ class LayersPanel:
 
     def show(self, k):
         if self.s is None: return
-        out, bores = self.hangs(k); self.words.setText(nf.layer_words(k, self.s.count, self.s.h, out, self.most) + ("\nRed lines at the top of a hole that lies on its side are normal, because the hole point closes it." if bores else ""))
+        out, bores = self.hangs(k); self.words.setText(nf.layer_words(k, self.s.count, self.s.h, out, self.most) + ("\nRed lines at the top of a hole that lies on its side are normal, because the pointed relief closes it." if bores else ""))
         self.marks.show(self.s, k, self.up)
 
     def go_next(self):

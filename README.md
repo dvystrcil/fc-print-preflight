@@ -7,14 +7,14 @@ Print shops call the check before printing the *preflight*. This is that check f
 
 | Button | What it does |
 |---|---|
-| **Printed sizes** | Adds this printer's own sizes to your project: a layer, a line, and walls of 2, 3, 4 and 6 whole lines. Your sketches can use them |
-| **About your part** | Asks how your part will be printed and used. It suggests a print position and draws the layers on the model, and you decide. Then you write down the loads and the fits |
-| **Layers** | Cuts the model open at any layer, and draws the printed lines. Lines with nothing under them are red |
-| **Print check** | Finds places on your part that may not print well, by [the print rules](https://github.com/dvystrcil/vt350/blob/main/platform/freecad/PRINT-RULES.md). Each finding is marked on the model |
-| **Apply to project** | Puts the points, slopes and chamfers into your project as ordinary Part Design features, for when you share the project itself |
-| **Prepare and export** | Makes the files for your slicer: the STL, the STEP and a receipt. It adds points, slopes and chamfers that help the part print, and checks the part first |
+| **Printed Sizes** | Adds this printer's own sizes to your project: a layer, a line, and walls of 2, 3, 4 and 6 whole lines. Your sketches can use them |
+| **About Your Part** | Asks how your part will be printed and used. It suggests a print position and draws the layers on the model, and you decide. Then you write down the loads and the fits |
+| **Layers** | Cuts the model open at any layer, and draws the printed lines. Lines that will print in mid-air are red |
+| **Print Check** | Finds places on your part that may not print well, by [the print rules](https://github.com/dvystrcil/vt350/blob/main/platform/freecad/PRINT-RULES.md). Each finding is marked on the model |
+| **Add Printing Treatments** | Adds printing treatments to your project: pointed reliefs, slopes and chamfers, as ordinary Part Design features. Use it when you share the project itself |
+| **Export for Printing** | Makes the files for your slicer: the STL, the STEP and a receipt. It adds pointed reliefs, slopes and chamfers that help the part print, and checks the part first |
 
-![Print check in the dark and the light theme: a wall that is too thin beside a screw hole, marked in red on the model](docs/check.png)
+![Print Check in the dark and the light theme: a wall that is too thin beside a screw hole, marked in red on the model](docs/check.png)
 
 ## Install
 
@@ -32,75 +32,75 @@ To remove it, delete `Mod/PrintPreflight`.
 **From a checkout of the VT350's repository:** make `Mod/PrintPreflight` a link to `platform/freecad-workbench`. The workbench then
 follows the checkout. It uses the VT350's numbers and doesn't ask, until you choose others.
 
-**What was tried:** Linux with FreeCAD 26.3 (the AppImage). A copy in an empty FreeCAD user folder ran About your part, the check, the export
-and Apply to project ([`tests/test_copy.sh`](tests/test_copy.sh)). **Not tried:** Windows, macOS, other FreeCAD versions, and FreeCAD
+**What was tried:** Linux with FreeCAD 26.3 (the AppImage). A copy in an empty FreeCAD user folder ran About Your Part, the check, the export
+and Add Printing Treatments ([`tests/test_copy.sh`](tests/test_copy.sh)). **Not tried:** Windows, macOS, other FreeCAD versions, and FreeCAD
 from a package manager, Flatpak or Snap.
 
 ## Use it
 
-![The About your part panel beside a hook, with everything filled in](docs/note.png)
+![The About Your Part panel beside a hook, with everything filled in](docs/note.png)
 
-1. Open your project, and save it. Your answers go in the About your part file beside it (`<project>.print.json`).
-2. Click **About your part**. The green sheet is your printer's bed, and the orange lines are layers.
+1. Open your project, and save it. Your answers go in the About Your Part file beside it (`<project>.print.json`).
+2. Click **About Your Part**. The green sheet is your printer's bed, and the orange lines are layers.
 3. Keep the suggested print position, or choose another one in the list. To use a face of your own, click it on the model, then
-   click **Put ... on the bed**.
+   click the button below it, for example **Put Face6 on the Bed**.
 4. Choose the chamfer on the top edges: the printer's size, or the same as the bed side. If an area has to keep its shape, turn off
    **Add slopes under overhangs**.
 5. Add the loads and the fits. The lines at the top say what is still missing.
 6. Click **OK**.
-7. Click **Layers**, and move the slider. **Next layer with a line in mid-air** takes you to the places to look at.
-8. Click **Print check**. Click a finding in the list to see it on the model. Red findings need a fix. Orange findings are for you to judge.
-   If an answer is missing, **Print check** says which, and **Open the About your part panel** takes you there.
-9. Repair the sketches, and click **Check again**.
-10. Click **Prepare and export**, then **Create the files**. They go to `<project>-print` beside your project.
+7. Click **Layers**, and move the slider. **Next Layer With a Line in Mid-Air** takes you to the places to look at.
+8. Click **Print Check**. Click a finding in the list to see it on the model. Red findings need a fix. Orange findings are for you to judge.
+   If an answer is missing, **Print Check** says which, and **Open the About Your Part Panel** takes you there.
+9. Repair the sketches, and click **Check Again**.
+10. Click **Export for Printing**, then **Create the Files**. They go to `<project>-print` beside your project.
 11. Slice the STL as it lies, and look at the preview.
 
-![Print check with answers missing in About your part: it names the print position, the loads and the fits](docs/check-note.png)
+![Print Check with answers missing in About Your Part: it names the print position, the loads and the fits](docs/check-note.png)
 
 ![The hook with its front on the bed, cut open where its tip starts: the red line is printed in air](docs/layers.png)
 
 **Walls that come out whole:** a wall prints cleanly when it is a whole number of lines wide.
 
-1. Click **Printed sizes**, then **Add them to your project**. It adds a spreadsheet named *Printed*.
+1. Click **Printed Sizes**, then **Add Them to Your Project**. It adds a spreadsheet named *Printed*.
 2. Edit a dimension in your sketch, and click its **f(x)** button.
 3. Type `Printed.WALL4` for a wall of four lines, or `Printed.LAYER * 5` for a step of five layers.
 
-The sizes have no unit: write `Printed.WALL4 + 1`, not `+ 1 mm`. If you choose another printer, click **Update the project**, and
+The sizes have no unit: write `Printed.WALL4 + 1`, not `+ 1 mm`. If you choose another printer, click **Update Your Project**, and
 the sketches follow. One undo takes the spreadsheet away again.
 
-**Sharing the project itself:** the files from **Prepare and export** have the points, slopes and chamfers, but your project doesn't. If
-others should get them too, click **Apply to project**. It adds *Hole points*, *Slope*, *Bed chamfer* and *Top chamfer* at the end of
+**Sharing the project itself:** the files from **Export for Printing** have the pointed reliefs, slopes and chamfers, but your project doesn't. If
+others should get them too, click **Add Printing Treatments**. It adds *Pointed relief*, *Slope*, *Bed chamfer* and *Top chamfer* at the end of
 the body, those that the part needs.
 
-![The hook with its points and chamfers as three features in the tree](docs/apply.png)
+![The hook with its pointed relief and chamfers as three features in the tree](docs/apply.png)
 
 - They are plain Part Design features. Your file opens, and can be changed, in a FreeCAD without this workbench.
 - One undo takes them all out. The project isn't saved until you save it. Your own features and sketches stay as they are.
-- To switch one off, select it in the tree and set **Suppressed** to true. It stays off, also after a renewal. **Print check** and
-  **Prepare and export** follow it, and say that it is off.
-- After a change to the shape, your answers or the printer, **Print check** says they are out of date. The exported files are right either way.
-  Click **Renew them** to bring the project up to date. The old ones are replaced, never stacked.
-- If you changed or moved one by hand, your version is used, also in the files. **Replace my changes** starts again from fresh ones.
+- To switch one off, select it in the tree and set **Suppressed** to true. It stays off, also after a renewal. **Print Check** and
+  **Export for Printing** follow it, and say that it is off.
+- After a change to the shape, your answers or the printer, **Print Check** says they are out of date. The exported files are right either way.
+  Click **Renew Them** to bring the project up to date. The old ones are replaced, never stacked.
+- If you changed or moved one by hand, your version is used, also in the files. **Replace My Changes** starts again from fresh ones.
 - An edge that FreeCAD can't chamfer cleanly inside the project stays sharp there, and the panel says how many.
 - A part without a Body has no history to add to. Select the solid, and make a new Body in Part Design first.
 
 **What it does about overhangs:** where a part hangs in air beside a wall, it adds a slope under it: 60 degrees, down to the wall, and as
-wide as the part that hangs. Then no support is needed there. The slope is only in the exported files, until you click **Apply to project**.
+wide as the part that hangs. Then no support is needed there. The slope is only in the exported files, until you click **Add Printing Treatments**.
 
 - Some places get none: over or in front of a hole, the recess of a screw's head, a bridge held at both ends, or no whole wall beside
-  it. If a line hangs too far there, **Print check** says why it got no slope.
-- To add none at all, turn off **Add slopes under overhangs** in the **About your part** panel. Points and chamfers stay. If the project already
-  has slopes from **Apply to project**, they stay there until you click **Renew them**. The exported files have none either way.
+  it. If a line hangs too far there, **Print Check** says why it got no slope.
+- To add none at all, turn off **Add slopes under overhangs** in the **About Your Part** panel. Pointed reliefs and chamfers stay. If the project already
+  has slopes from **Add Printing Treatments**, they stay there until you click **Renew Them**. The exported files have none either way.
 - It knows holes, but not every space that must stay free: a lead, a finger, a part that moves. Look at the exported part.
-- To leave one out, click **Apply to project**, and set **Suppressed** to true for that *Slope*. Each place has its own.
-- Or add an exception to the About your part file, with the front edge of the overhang as the place:
+- To leave one out, click **Add Printing Treatments**, and set **Suppressed** to true for that *Slope*. Each place has its own.
+- Or add an exception to the About Your Part file, with the front edge of the overhang as the place:
   `{"rule": "slope", "at": [13, 20, 25], "why": "a lead runs here"}`.
 
-**If something still hangs after that,** **Print check** asks one more question below its list. Change the drawing if you can. If that place must
+**If something still hangs after that,** **Print Check** asks one more question below its list. Change the drawing if you can. If that place must
 stay as it is, choose *Use my slicer's supports*. Then a place that starts in mid-air doesn't stop the export any more, and
-**Prepare and export** reminds you to turn on supports in your slicer. If nothing hangs, there is no question, and the choice does nothing.
+**Export for Printing** reminds you to turn on supports in your slicer. If nothing hangs, there is no question, and the choice does nothing.
 
-![The question in Print check](docs/support.png)
+![The question in Print Check](docs/support.png)
 
 **How it suggests a direction:** no load may pull the layers apart, and then the fewest overhangs win
 ([rule 1](https://github.com/dvystrcil/vt350/blob/main/platform/freecad/PRINT-RULES.md)). Until you add the loads, it judges the shape alone: it leaves out the directions
@@ -108,15 +108,15 @@ whose smallest layer is under half of the best one's, because a print splits the
 look good, or which fit matters. Before any loads are given, its first choice matched the way 26 of 33 parts in this
 repository are printed, and one of its first three matched 31.
 
-**Printer settings:** the first button you click asks for them. The panel starts with the usual values for a 0.4 mm nozzle, and says where to
+**Your printer:** the first button you click opens **Printer Settings**. It starts with the usual values for a 0.4 mm nozzle, and says where to
 find each one: the nozzle, the two line widths, the layer height, the bed and the print height. The print height may stay empty:
 then nothing checks whether a part is too high.
 
-![The Printer settings panel with its starting values, and where to find each number](docs/printer.png)
+![The Printer Settings panel with its starting values, and where to find each number](docs/printer.png)
 
-- The chamfers and points follow from the layer height. Every other size is in the file it saves, for whoever wants to change it.
-- To change the numbers later, click **Print check**, then **Printer settings...**
-- **Use a settings file...** takes a file somebody gave you. If you change its settings, you get your own copy.
+- The chamfers and pointed reliefs follow from the layer height. Every other size is in the file it saves, for whoever wants to change it.
+- To change the numbers later, click **Print Check**, then **Printer Settings**.
+- **Use a Settings File…** takes a file somebody gave you. If you change its settings, you get your own copy.
 
 ## Without the window
 
@@ -130,9 +130,9 @@ makes one, and `--help` shows its options. `partchain.sh --help` says the rest.
 - **Layers** works like a slicer with classic walls. It leaves out bridges, seams and infill, so slice the part before you print it.
 - The 5 mm a line may hang in air is a first value. No test print has confirmed it yet.
 - The check works on a copy. Your project isn't changed, and changes you haven't saved are checked too.
-- **Prepare and export** works on the saved project, so the [receipt](https://github.com/dvystrcil/vt350/blob/main/platform/chain/README.md#the-receipt) names the file you have. With unsaved changes, its button saves
+- **Export for Printing** works on the saved project, so the [receipt](https://github.com/dvystrcil/vt350/blob/main/platform/chain/README.md#the-receipt) names the file you have. With unsaved changes, its button saves
   the project first. It never changes your features or sketches.
-- A part with something to fix gets no files, unless you click **Save the files anyway**. Its receipt then says `FAILED`.
-- On the same computer it writes the same STL and receipt as [`partchain.sh`](partchain.sh), which reads the same About your part file. The two
+- A part with something to fix gets no files, unless you click **Save the Files Anyway**. Its receipt then says `FAILED`.
+- On the same computer it writes the same STL and receipt as [`partchain.sh`](partchain.sh), which reads the same About Your Part file. The two
   STEP files hold the same shape, written a little differently.
 - FreeCAD waits while the check runs: a second or two for a small part, longer for a complex one.

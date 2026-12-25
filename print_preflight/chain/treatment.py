@@ -82,7 +82,7 @@ def changed(a, b):
     # each number against its own kind's size: a rebuild moves the last digits, and a number that should be 0 is only noise
     x, y = a["shape"], b["shape"]; size = max(x[0], 1.0) ** (1 / 3); turn = max(map(abs, x[5:])); near = [1e-7 * x[0], 1e-7 * x[1]] + [1e-6 * size] * 3 + [1e-7 * turn] * 6
     out = ["the shape changed"] if any(abs(p - q) > n for p, q, n in zip(x, y, near)) else []
-    return out + [w for k, w in (("note", "the answers in About your part changed"), ("printer", "the printer's numbers changed")) if a[k] != b[k]]
+    return out + [w for k, w in (("note", "the answers in About Your Part changed"), ("printer", "the printer's numbers changed")) if a[k] != b[k]]
 
 
 def read(body):
@@ -271,7 +271,7 @@ def _add(body, work, up, sizes):
 def _take_out(body):
     _drop(body, *reversed(ours(body)))
     bad = [o.Label for o in body.Group if not o.isValid()]
-    if bad: raise Refused(f"{_names(bad)} {'are' if len(bad) > 1 else 'is'} built on {CUTS}, and would break without them. Move {'them' if len(bad) > 1 else 'it'} to edges of your own first. Nothing was changed.")
+    if bad: raise Refused(f"{_names(bad)} {'are' if len(bad) > 1 else 'is'} built on the pointed reliefs, slopes and chamfers, and would break without them. Move {'them' if len(bad) > 1 else 'it'} to edges of your own first. Nothing was changed.")
     _show(body)
 
 
@@ -294,7 +294,7 @@ def _step(doc, name, do):
     doc.commitTransaction(); return r
 
 
-def remove(*bodies): _step(bodies[0].Document, "Take the points, slopes and chamfers out", lambda: [_take_out(b) for b in bodies])
+def remove(*bodies): _step(bodies[0].Document, "Take the pointed reliefs, slopes and chamfers out", lambda: [_take_out(b) for b in bodies])
 
 
 def apply(body, note, profile, replace=False):
@@ -303,13 +303,13 @@ def apply(body, note, profile, replace=False):
 
 
 def apply_all(doc, parts, profile, replace=False):
-    return _step(doc, "Apply print preparation", lambda: [_apply(b, n, profile, replace) for b, n in parts])
+    return _step(doc, "Add printing treatments", lambda: [_apply(b, n, profile, replace) for b, n in parts])
 
 
 def _apply(body, note, profile, replace):
     if not body.isDerivedFrom("PartDesign::Body"): raise Refused(f"{body.Label} is a finished solid without a Body, so it has no history to add features to. Select it, and make a new Body in Part Design: the Body starts from it. Then try again.")
     try: up = V(*note["up"]); up.normalize()
-    except Exception: raise Refused("The About your part file doesn't say which way up the part is printed.")
+    except Exception: raise Refused("The About Your Part file doesn't say which way up the part is printed.")
     old = read(body) or dict(off={}, edited=[], moved=[], repicked=[], input=None)
     if _by_hand(old) and not replace: raise Ask("; ".join(_by_hand(old)))
     if ours(body): _take_out(body)
@@ -324,7 +324,7 @@ def _apply(body, note, profile, replace):
     for f, role, places, lines in made:
         g = [o.Name for o in _steps(body)]; f.addProperty("App::PropertyString", PROP, "Print Preflight", "Made by Print Preflight. Clear this text to make the feature your own.")
         setattr(f, PROP, json.dumps(dict(v=2, role=role, places=places, lines=lines, after=g[:g.index(f.Name)] if f.Name in g else [], input=start, left=_state(f))))
-    if not _sound(body, body.Tip): raise Refused("The part doesn't come out whole with the points, slopes and chamfers in it. Nothing was changed.")
+    if not _sound(body, body.Tip): raise Refused("The part doesn't come out whole with the pointed reliefs, slopes and chamfers in it. Nothing was changed.")
     off = [f for f, role, places, _ in made if role != "sketch" and places and all(pr.is_off(old["off"], role, p) for p in places)]
     for f in off: f.Suppressed = True
     body.touch(); body.Document.recompute(); _show(body)

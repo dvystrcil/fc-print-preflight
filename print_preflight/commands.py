@@ -13,7 +13,7 @@ def tell(text): QtWidgets.QMessageBox.information(Gui.getMainWindow(), "Print Pr
 
 def ready(doc):
     """what stops the chain from reading this project, or None"""
-    if not doc.FileName: return "Save your project first. Your answers in About your part are saved in a file beside it."
+    if not doc.FileName: return "Save your project first. Your answers in About Your Part are saved in a file beside it."
     if not where.chain().parts(doc): return "There is no part here yet: draw a Body first."
     return None
 
@@ -34,7 +34,7 @@ class _Command:
 
 
 class Note(_Command):
-    def GetResources(self): return dict(MenuText="About your part", Pixmap=where.icon("note"), ToolTip="Say how your part will be printed and used")
+    def GetResources(self): return dict(MenuText="About Your Part", Pixmap=where.icon("note"), ToolTip="Asks how your part will be printed and used")
 
     def panel(self, doc):
         from .notepanel import NotePanel
@@ -42,7 +42,7 @@ class Note(_Command):
 
 
 class Check(_Command):
-    def GetResources(self): return dict(MenuText="Print check", Pixmap=where.icon("check"), ToolTip="Find places on your part that may not print well, and see them on the model")
+    def GetResources(self): return dict(MenuText="Print Check", Pixmap=where.icon("check"), ToolTip="Finds places on your part that may not print well, and shows them on the model")
 
     def panel(self, doc):
         from .checkpanel import CheckPanel
@@ -50,7 +50,7 @@ class Check(_Command):
 
 
 class Apply(_Command):
-    def GetResources(self): return dict(MenuText="Apply to project", Pixmap=where.icon("apply"), ToolTip="Put the points, slopes and print chamfers into the project as features, so a file you share has them")
+    def GetResources(self): return dict(MenuText="Add Printing Treatments", Pixmap=where.icon("apply"), ToolTip="Adds printing treatments to your project as Part Design features: a slight pointed relief in holes that lie on their side, slopes and chamfers")
 
     def panel(self, doc):
         from .applypanel import ApplyPanel
@@ -58,7 +58,7 @@ class Apply(_Command):
 
 
 class Export(_Command):
-    def GetResources(self): return dict(MenuText="Prepare and export", Pixmap=where.icon("export"), ToolTip="Create the files for your slicer: an STL, a STEP file and a receipt")
+    def GetResources(self): return dict(MenuText="Export for Printing", Pixmap=where.icon("export"), ToolTip="Creates the files for your slicer: an STL, a STEP file and a receipt")
 
     def panel(self, doc):
         from .exportpanel import ExportPanel
@@ -66,7 +66,7 @@ class Export(_Command):
 
 
 class Layers(_Command):
-    def GetResources(self): return dict(MenuText="Layers", Pixmap=where.icon("layers"), ToolTip="Go through the part layer by layer: the printed lines, and what hangs in air")
+    def GetResources(self): return dict(MenuText="Layers", Pixmap=where.icon("layers"), ToolTip="Shows the lines your printer will lay down, one layer at a time")
 
     def panel(self, doc):
         from .layerspanel import LayersPanel
@@ -76,7 +76,7 @@ class Layers(_Command):
 class Sizes(_Command):
     needs_part = False                                        # useful before there is a part to print
 
-    def GetResources(self): return dict(MenuText="Printed sizes", Pixmap=where.icon("sizes"), ToolTip="Add this printer's line, wall and layer sizes to the project, for sketches to use")
+    def GetResources(self): return dict(MenuText="Printed Sizes", Pixmap=where.icon("sizes"), ToolTip="Adds the sizes your printer prints exactly to your project, for use in your sketches")
 
     def panel(self, doc):
         from .sizespanel import SizesPanel

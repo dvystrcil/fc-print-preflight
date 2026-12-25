@@ -9,12 +9,12 @@ HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() els
 sys.path.insert(0, os.path.join(HERE, ".."))
 import FreeCAD, Part
 from print_preflight import printer
-from print_preflight.chain import partchain as ch, receipt as rc, treatment as tr
+from print_preflight.chain import partchain as ch, prepare as pr, receipt as rc, treatment as tr
 
 V = FreeCAD.Vector
 PROFILE = printer.profile(printer.START); NOTE = rc.load(os.path.join(HERE, "../example/wall-hook.print.json"))
 PLAIN = {"up": [0, 0, 1], "why_up": "a test", "loads": "none: a test", "fits": "none: a test"}
-NAMES = ["Hole points", "Bed chamfer", "Top chamfer"]
+NAMES = ["Pointed relief", "Bed chamfer", "Top chamfer"]
 
 
 class Treat(unittest.TestCase):
@@ -55,6 +55,15 @@ class Treat(unittest.TestCase):
         self.apply(); v = self.b.Shape.Volume; self.apply(); self.assertEqual(self.solids()[-3:], NAMES); self.assertEqual(len(self.solids()), 5); self.assertAlmostEqual(self.b.Shape.Volume, v, 6)
         n = dict(NOTE, top_chamfer="bed"); self.apply(n); self.assertEqual(len(self.solids()), 5); self.assertEqual(self.f("Top chamfer").Size.Value, 0.5); self.assertAlmostEqual(self.b.Shape.Volume, self.chain(n)["measured"]["volume"], 3)      # the 1.0 mm ones are gone, not under it
 
+    def test_a_project_with_the_older_name_is_known_and_renewed(self):
+        """the feature was called "Hole points" until 2026-12-24. The mark on it says what it is, not its label"""
+        now = pr.ROLES["points"]; pr.ROLES["points"] = "Hole points"
+        try: self.apply()
+        finally: pr.ROLES["points"] = now
+        self.doc.save(); self.open(); self.assertIn("Hole points", self.solids()); n = len(self.solids()); v = self.b.Shape.Volume; r = self.chain(); self.assertEqual(self.said(r), ""); self.assertAlmostEqual(r["measured"]["volume"], v, 3)
+        self.f("Hole points").Suppressed = True; self.doc.recompute(); self.assertIn("Hole points is switched off", self.said(self.chain())); self.assertEqual(self.apply()["off"], ["Pointed relief"])
+        self.assertEqual(self.solids()[-3:], NAMES); self.assertEqual(len(self.solids()), n); self.f("Pointed relief").Suppressed = False; self.doc.recompute(); self.assertAlmostEqual(self.b.Shape.Volume, v, 6)
+
     def plain(self):
         """the saved file opens in a FreeCAD without this code: only FreeCAD's own object types, and no Python of ours named in it"""
         self.assertFalse([o.Name for o in self.doc.Objects if "Python" in o.TypeId or hasattr(o, "Proxy")])
@@ -66,11 +75,11 @@ class Treat(unittest.TestCase):
         r = self.chain(); self.assertIn("the shape changed", self.said(r)); self.assertEqual(r["measured"], fresh["measured"]); self.apply(); self.same(fresh, self.chain()); self.assertAlmostEqual(self.b.Shape.Volume, fresh["measured"]["volume"], 3)
 
     def test_a_change_in_the_note_or_the_printer_is_out_of_date(self):
-        self.apply(); self.assertEqual(self.said(self.chain()), ""); self.assertIn("the answers in About your part changed", self.said(self.chain(dict(NOTE, top_chamfer="bed")))); self.assertEqual(self.said(self.chain(dict(NOTE, why_up="other words"))), "")
+        self.apply(); self.assertEqual(self.said(self.chain()), ""); self.assertIn("the answers in About Your Part changed", self.said(self.chain(dict(NOTE, top_chamfer="bed")))); self.assertEqual(self.said(self.chain(dict(NOTE, why_up="other words"))), "")
         p = json.loads(json.dumps(PROFILE)); p["chamfer"]["top"] = 0.8; self.assertIn("the printer's numbers changed", self.said(self.chain(profile=p)))
 
     def test_another_print_direction_moves_everything(self):
-        self.apply(); n = dict(NOTE, up=[-1, 0, 0]); self.assertIn("the answers in About your part changed", self.said(self.chain(n))); self.apply(n); r = self.chain(n); self.assertEqual(self.said(r), ""); self.assertAlmostEqual(self.b.Shape.Volume, r["measured"]["volume"], 3)
+        self.apply(); n = dict(NOTE, up=[-1, 0, 0]); self.assertIn("the answers in About Your Part changed", self.said(self.chain(n))); self.apply(n); r = self.chain(n); self.assertEqual(self.said(r), ""); self.assertAlmostEqual(self.b.Shape.Volume, r["measured"]["volume"], 3)
         self.doc.undo(); self.doc.undo(); self.same(r, self.chain(n))
 
     def test_a_feature_that_is_switched_off_stays_off(self):
@@ -87,7 +96,7 @@ class Treat(unittest.TestCase):
 
     def test_other_edges_and_a_moved_point_are_hand_edits_too(self):
         self.apply(); c = self.f("Top chamfer"); c.Base = (c.Base[0], c.Base[1][:-1]); self.doc.recompute(); self.assertRaises(tr.Ask, self.apply)
-        self.doc.undo(); self.open(); self.apply(); sk = self.f("Hole points").Profile[0]; i = next(i for i, k in enumerate(sk.Constraints) if k.Type == "DistanceY" and k.Value > 2); sk.setDatum(i, 2.6); self.doc.recompute(); self.assertRaises(tr.Ask, self.apply)
+        self.doc.undo(); self.open(); self.apply(); sk = self.f("Pointed relief").Profile[0]; i = next(i for i, k in enumerate(sk.Constraints) if k.Type == "DistanceY" and k.Value > 2); sk.setDatum(i, 2.6); self.doc.recompute(); self.assertRaises(tr.Ask, self.apply)
 
     def test_a_moved_feature_is_used_where_it_is_and_asked_about(self):
         self.apply(); t = self.f("Top chamfer"); holes = self.f("Screw_holes"); first = self.solids()[0]; self.b.removeObject(t); self.b.insertObject(t, self.f(first), True); s = self.f(first).Shape
@@ -98,7 +107,7 @@ class Treat(unittest.TestCase):
         sk = self.b.newObject("Sketcher::SketchObject", "Mine"); sk.MapMode = "Deactivated"; sk.Placement = FreeCAD.Placement(V(8, 20, 0), FreeCAD.Rotation()); sk.addGeometry(Part.Circle(V(), V(0, 0, 1), 1.5)); p = self.b.newObject("PartDesign::Pocket", "MyHole"); p.Profile = sk; p.Type = "ThroughAll"; p.Reversed = True; self.doc.recompute(); return p
 
     def test_a_feature_drawn_after_it_counts_as_a_changed_shape(self):
-        v = self.b.Shape.Volume; self.apply(); p = self.hole(); self.assertLess(self.b.Shape.Volume, v); r = self.chain(); self.assertIn("the shape changed", self.said(r)); self.assertEqual(r["prepared"]["points"], 3); self.apply(); self.assertEqual(self.solids()[-4:], ["Hole points", "Hole points 2", "Bed chamfer", "Top chamfer"]); self.assertTrue(p.isValid()); self.same(dict(r, warns=[]), dict(self.chain(), warns=[]))
+        v = self.b.Shape.Volume; self.apply(); p = self.hole(); self.assertLess(self.b.Shape.Volume, v); r = self.chain(); self.assertIn("the shape changed", self.said(r)); self.assertEqual(r["prepared"]["points"], 3); self.apply(); self.assertEqual(self.solids()[-4:], ["Pointed relief", "Pointed relief 2", "Bed chamfer", "Top chamfer"]); self.assertTrue(p.isValid()); self.same(dict(r, warns=[]), dict(self.chain(), warns=[]))
 
     def test_a_feature_built_on_it_is_not_broken(self):
         self.apply(); c = self.b.newObject("PartDesign::Fillet", "MyRound"); s = self.b.Group[-2].Shape; e = max((e for e in self.f("Top chamfer").Shape.Edges if isinstance(e.Curve, Part.Line)), key=lambda e: min(v.X for v in e.Vertexes)); c.Base = (self.f("Top chamfer"), ["Edge%d" % (1 + next(i for i, x in enumerate(self.f("Top chamfer").Shape.Edges) if x.isSame(e)))]); c.Radius = 0.2; self.doc.recompute(); self.assertTrue(c.isValid()); names = self.solids()
@@ -114,8 +123,8 @@ class Treat(unittest.TestCase):
         real = tr._plausible; tr._plausible = lambda f, prev, size: size < 1 and real(f, prev, size)
         try: d = self.apply()
         finally: tr._plausible = real
-        self.assertEqual(d["made"], NAMES[:2]); self.assertEqual(d["dropped"], 8); self.assertEqual(self.b.Tip.Label, "Bed chamfer"); self.assertAlmostEqual(self.b.Shape.Volume, self.f("Bed chamfer").Shape.Volume, 6); self.assertTrue(real(self.f("Bed chamfer"), self.f("Hole points"), 0.5))
-        self.assertFalse(real(self.f("Bed chamfer"), self.f("Hole points"), 0.2))
+        self.assertEqual(d["made"], NAMES[:2]); self.assertEqual(d["dropped"], 8); self.assertEqual(self.b.Tip.Label, "Bed chamfer"); self.assertAlmostEqual(self.b.Shape.Volume, self.f("Bed chamfer").Shape.Volume, 6); self.assertTrue(real(self.f("Bed chamfer"), self.f("Pointed relief"), 0.5))
+        self.assertFalse(real(self.f("Bed chamfer"), self.f("Pointed relief"), 0.2))
 
     def arms(self):
         s = Part.makeBox(6, 40, 40).fuse([Part.makeBox(9, 8, 6, V(5, 4, 25)), Part.makeCylinder(3, 9, V(5, 30, 25), V(1, 0, 0))]).removeSplitter(); self.make(s); self.b.Placement = FreeCAD.Placement(V(5, 6, 7), FreeCAD.Rotation(V(0, 0, 1), 30)); self.doc.recompute(); return self.b.Shape.Volume
@@ -126,7 +135,7 @@ class Treat(unittest.TestCase):
 
     def test_the_features_stand_in_the_order_of_the_rules(self):
         """PRINT-RULES.md, "The order": points, slopes, chamfers"""
-        s = Part.makeBox(6, 40, 40).fuse(Part.makeBox(9, 8, 6, V(5, 4, 25))).cut(Part.makeCylinder(3, 20, V(-5, 30, 20), V(1, 0, 0))).removeSplitter(); self.make(s); self.assertEqual(self.apply(PLAIN)["made"][:3], ["Hole points", "Slope", "Bed chamfer"])
+        s = Part.makeBox(6, 40, 40).fuse(Part.makeBox(9, 8, 6, V(5, 4, 25))).cut(Part.makeCylinder(3, 20, V(-5, 30, 20), V(1, 0, 0))).removeSplitter(); self.make(s); self.assertEqual(self.apply(PLAIN)["made"][:3], ["Pointed relief", "Slope", "Bed chamfer"])
 
     def test_one_slope_switched_off_stays_off(self):
         self.arms(); self.apply(PLAIN); whole = self.b.Shape.Volume; self.f("Slope 2").Suppressed = True; self.doc.recompute(); r = self.chain(PLAIN); self.assertIn("Slope 2 is switched off", self.said(r)); self.assertEqual(r["prepared"]["slopes"], 1); self.assertLess(r["measured"]["volume"], whole - 50)
@@ -134,8 +143,8 @@ class Treat(unittest.TestCase):
 
     def test_slopes_turned_off_later_leave_the_project_until_it_is_renewed(self):
         """never without a word: the project keeps its slopes and is out of date; a renewal takes them out, and the box on again brings them back"""
-        v = self.arms(); no = dict(PLAIN, slopes=False); self.apply(PLAIN); had = self.solids(); whole = self.b.Shape.Volume; r = self.chain(no); self.assertIn("the answers in About your part changed", self.said(r)); self.assertNotIn("slopes", r["prepared"]); self.assertLess(r["measured"]["volume"], v)
-        self.assertEqual(tr.look(self.b, no, PROFILE)["stale"], ["the answers in About your part changed"]); self.assertEqual((self.solids(), self.b.Shape.Volume), (had, whole))
+        v = self.arms(); no = dict(PLAIN, slopes=False); self.apply(PLAIN); had = self.solids(); whole = self.b.Shape.Volume; r = self.chain(no); self.assertIn("the answers in About Your Part changed", self.said(r)); self.assertNotIn("slopes", r["prepared"]); self.assertLess(r["measured"]["volume"], v)
+        self.assertEqual(tr.look(self.b, no, PROFILE)["stale"], ["the answers in About Your Part changed"]); self.assertEqual((self.solids(), self.b.Shape.Volume), (had, whole))
         self.apply(no); self.assertFalse([n for n in self.solids() if n.startswith("Slope")]); self.assertIn("Bed chamfer", self.solids()); q = self.chain(no); self.assertEqual(self.said(q), ""); self.assertAlmostEqual(self.b.Shape.Volume, r["measured"]["volume"], 2)
         self.apply(PLAIN); self.assertEqual(self.solids(), had); self.assertAlmostEqual(self.b.Shape.Volume, whole, 6)
 

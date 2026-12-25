@@ -2,7 +2,7 @@
 # Send a FreeCAD project through the print chain, on your own computer. How-to:
 # https://github.com/dvystrcil/vt350/blob/main/platform/chain/README.md
 #
-#   partchain.sh --init <project.FCStd> [--body LABEL]    write an empty About your part file, to fill in: how the part is printed and used
+#   partchain.sh --init <project.FCStd> [--body LABEL]    write an empty About Your Part file, to fill in: how the part is printed and used
 #   partchain.sh <project.FCStd> [--out DIR] [--profile print-profile.json] [--expect old.receipt.json]
 #
 #   --body    the project holds more than one body: the label of the one this file is for

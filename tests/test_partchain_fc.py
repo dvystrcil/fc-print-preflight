@@ -85,7 +85,7 @@ class Chain(unittest.TestCase):
         r, = self.go(bracket(self.at("b.FCStd"), wall=0.5)); self.assertIn("wall", self.text(r)); self.assertEqual(r["result"], "FAILED")
 
     def test_no_note_fails(self):
-        r, = self.go(bracket(self.at("b.FCStd")), lambda l, o: None); self.assertIn("no About your part file", self.text(r))
+        r, = self.go(bracket(self.at("b.FCStd")), lambda l, o: None); self.assertIn("no About Your Part file", self.text(r))
 
     def test_each_body_is_a_part(self):
         rs = self.go(bracket(self.at("b.FCStd"), second=True)); self.assertEqual(sorted(r["part"] for r in rs), ["Bracket", "Other"])
@@ -130,7 +130,7 @@ class Chain(unittest.TestCase):
         """the points and chamfers stay, and the finding doesn't say that a slope couldn't be added"""
         s = Part.makeBox(6, 40, 40).fuse(Part.makeBox(9, 12, 6, V(5, 14, 25))).cut(Part.makeCylinder(2.5, 20, V(-5, 8, 15), V(1, 0, 0))).removeSplitter(); p = self.solid("g.FCStd", s); on, = self.go(p); off, = self.go(p, lambda l, o: dict(NOTE, slopes=False)); air = lambda r: [f for f in r["warns"] if f["rule"] == "air"]
         self.assertEqual((on["prepared"]["slopes"], off["result"]), (1, "OK"), self.text(off)); self.assertNotIn("slopes", off["prepared"]); self.assertEqual(off["prepared"]["points"], 1); self.assertGreater(off["prepared"]["bed_chamfers"], 0); self.assertLess(off["measured"]["volume"], off["drawn_volume"])
-        self.assertTrue(air(off)); self.assertEqual({f["say"] for f in air(off)}, {"Slopes are turned off in the About your part file. Change the drawing there, or use a support."})
+        self.assertTrue(air(off)); self.assertEqual({f["say"] for f in air(off)}, {"Slopes are turned off in the About Your Part file. Change the drawing there, or use a support."})
         both, = self.go(p, lambda l, o: dict(NOTE, slopes=False, support="slicer")); self.assertEqual({f["say"] for f in air(both)}, {"Turn on supports in your slicer for this place."}); self.assertEqual(both["stl_sha256"], off["stl_sha256"])
 
     def test_the_slopes_choice_changes_nothing_where_nothing_hangs(self):

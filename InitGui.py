@@ -1,7 +1,7 @@
 # FreeCAD runs this file at its start (no __file__ in here). Everything else is in print_preflight/.
 class PrintPreflightWorkbench(Workbench):  # noqa: F821  (FreeCAD defines Workbench)
     from print_preflight import where as _w
-    MenuText, ToolTip, Icon = "Print Preflight", "Get a part ready for 3D printing", _w.icon("check")
+    MenuText, ToolTip, Icon = "Print Preflight", "Prepares a part for 3D printing", _w.icon("check")
 
     def Initialize(self):
         from print_preflight import commands

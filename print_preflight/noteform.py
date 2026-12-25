@@ -1,4 +1,4 @@
-"""The logic behind the About your part panel: a note <-> what the form shows. Plain python3; no FreeCAD, no window.
+"""The logic behind the About Your Part panel: a note <-> what the form shows. Plain python3; no FreeCAD, no window.
 
 The form keeps text, as typed. A number it can't read becomes None in the note, so printnote.problems() names it.
 """
@@ -71,40 +71,40 @@ def save(path, note):
     os.replace(tmp, path)
 
 
-POSITION = "Print position: choose which side of your part lies on the bed. The panel suggests one."
-LOADS = 'Loads: write what pulls, pushes or bends your part. Example: "a bag hangs on the arm". If nothing does, write why.'
-FITS = 'Fits: what goes in or on your part. Example: "M4 screw, 0.5 mm of room, slides in". If nothing does, write why.'
+POSITION = "Print Position: choose which side of your part lies on the bed. The panel suggests one."
+LOADS = 'Loads: write what pulls, pushes or bends your part. Example: "a bag hangs on the arm". If nothing does, explain why.'
+FITS = 'Fits: what goes in or on your part. Example: "M4 screw, 0.5 mm of room, slides in". If nothing does, explain why.'
 FIELDS = ("print position", "loads", "fits", "top edges", "exceptions")          # what a note holds, in the form's order
 
-# What Print check and Prepare and export say about a finding. The checks (print_preflight/chain) have their own short words, which also
+# What Print Check and Export for Printing say about a finding. The checks (print_preflight/chain) have their own short words, which also
 # stand in receipts; these are the panels'. For each rule: (the check's words, what is wrong, how to fix it). One that matches nothing stays as it is.
-_N = r"(\S+?)"; CUTS = "hole points, slopes and chamfers"
+_N = r"(\S+?)"; CUTS = "pointed reliefs, slopes and chamfers"
 WORDS = dict(
-    air=((rf"starts in mid-air, {_N} above the bed(?:: .+)?", r"This area starts in mid-air, \1 mm above the bed.", "Extend the part down to it, or choose another print position in the About your part panel."),
+    air=((rf"starts in mid-air, {_N} above the bed(?:: .+)?", r"This area starts in mid-air, \1 mm above the bed.", "Extend the part down to it, or choose another print position in the About Your Part panel."),
          (rf"{_N} mm of wall hangs in air {_N} above the bed(?:, and on (\d+) more layers here)?(?:: .+)?", r"\1 mm of wall will print in mid-air, \2 mm above the bed.", "Change the drawing here, or use a support.")),
     bed=((r"first-layer edge: sharp", "This edge on the bed is sharp, so the first layer can bulge out here.", "Add a small chamfer to the edge."),
          (r"first-layer edge: rounded, not chamfered", "This edge on the bed is rounded, and the first layers print better with a chamfer.", "Replace the round with a small chamfer."),
          (rf"first-layer edge: chamfered {_N}, the profile says {_N}", r"The chamfer on this bed edge is \1 mm, and your printer settings ask for \2 mm.", "Change the chamfer to that size."),
-         (r"first-layer edge: no flat face on the bed", "Your part has no flat face on the bed.", "Choose another print position in the About your part panel."),
+         (r"first-layer edge: no flat face on the bed", "Your part has no flat face on the bed.", "Choose another print position in the About Your Part panel."),
          (r"first-layer edge left sharp: too narrow there for the chamfer", "This edge on the bed stays sharp, because it has no room for a chamfer.", "The first layer can bulge out here. If something has to fit against this edge, make more room.")),
-    bore=((rf"\S+ bore r {_N}: its top bridges and has no point", r"This hole lies on its side, with a radius of \1 mm, and its top will print in mid-air.", "Add a hole point, which is a small peak at the top of the hole."),
-          (rf"bore r {_N}: too steep a point; the profile's stands {_N} over the circle", r"The hole point on this hole, with a radius of \1 mm, is too steep.", r"Make it lower, so that it stands \2 mm above the circle.")),
-    wall=((rf"wall {_N} thick, the profile's least is {_N}", r"This wall is \1 mm thick. It needs at least \2 mm to print well.", "Make the wall thicker. The Printed sizes panel has widths that print well."),
+    bore=((rf"\S+ bore r {_N}: its top bridges and has no point", r"This hole lies on its side, with a radius of \1 mm, and its top will print in mid-air.", "Add a slight pointed relief, which is a small peak at the top of the hole."),
+          (rf"bore r {_N}: too steep a point; the profile's stands {_N} over the circle", r"The pointed relief in this hole, with a radius of \1 mm, is too steep.", r"Make it lower, so that it stands \2 mm above the circle.")),
+    wall=((rf"wall {_N} thick, the profile's least is {_N}", r"This wall is \1 mm thick. It needs at least \2 mm to print well.", "Make the wall thicker. The Printed Sizes panel has widths that print well."),
           (rf"floor {_N} thick, the profile's least is {_N}", r"This floor or roof is \1 mm thick. It needs at least \2 mm to print well.", "Make it thicker."),
           (rf"about {_N} thick: (\d+) lines and {_N} of filler\. Whole lines are (.+)", r"This wall is about \1 mm thick, so \2 printed lines leave a strip of \3 mm between them.", r"Change the wall to a width of whole lines: \4 mm.")),
     layer=((rf"a flat face {_N} above the bed prints at {_N}\. If its height matters, draw it on a whole layer: (.+)", r"This flat face is \1 mm above the bed in your drawing, and will print at \2 mm.", r"If this height has to be exact, change it to \3 mm."),),
     corner=((r"sharp inside corner", "This inside corner is sharp, and a part tends to crack at such a corner first.", "If a load bends the part here, round the corner."),),
     turn=((r"(.+) mm fits the (.+) bed only when turned about (\d+) degrees", r"Your part is \1 mm, and fits on the \2 mm bed only when you turn it about \3 degrees.", "Turn it on the bed in your slicer."),),
-    size=((r"(.+) mm on the bed, and the bed is (.+)", r"Your part takes up \1 mm on the bed, and the bed is \2 mm.", "Choose another print position in the About your part panel, or print the part in pieces."),
-          (r"(.+) mm high as printed, and the printer prints (.+) mm high", r"Your part is \1 mm high in this print position, and your printer prints up to \2 mm high.", "Choose another print position in the About your part panel, or print the part in pieces.")),
+    size=((r"(.+) mm on the bed, and the bed is (.+)", r"Your part takes up \1 mm on the bed, and the bed is \2 mm.", "Choose another print position in the About Your Part panel, or print the part in pieces."),
+          (r"(.+) mm high as printed, and the printer prints (.+) mm high", r"Your part is \1 mm high in this print position, and your printer prints up to \2 mm high.", "Choose another print position in the About Your Part panel, or print the part in pieces.")),
     source=((r"a finished solid, no sketches: .+", "This part is a finished solid without sketches, so its sizes can't be changed here.", "You can still print it. To change it, draw it again with sketches."),
             (r"sketch (.+): not fully constrained, .+", r"The sketch \1 isn't fully constrained, so it may move when the project is rebuilt.", "Add the missing constraints to the sketch."),
             (r"its curves are flat facets .+", "The curves of this part are made of flat facets, as in an STL, so its holes can't be found.", "Draw it again with real circles.")),
     mesh=((r"the STL isn't clean: .+", "The STL has errors, and your slicer may read it wrong.", "Look for very thin or crossing faces in the drawing, and repair them."),),
     rebuild=((r"doesn't rebuild: (.+)", r"FreeCAD can't rebuild your project: \1.", "Repair this first. Your part can't be checked until then."),
              (r"no part in it: .+", "This project has no part to check.", "Draw a Body first.")),
-    treatment=((r"the points, slopes and chamfers are used as they are in the project: (.+)", rf"The {CUTS} in your project are used as they are: \1.", "To replace them with new ones, open the Apply to project panel."),
-               (r"the points, slopes and chamfers in the project are out of date: (.+)\. This check and the exported files use fresh ones", rf"The {CUTS} in your project are out of date: \1. Print check and the exported files use new ones.", "To update your project, open the Apply to project panel."),
+    treatment=((r"the points, slopes and chamfers are used as they are in the project: (.+)", rf"The {CUTS} in your project are used as they are: \1.", "To replace them with new ones, open the Add Printing Treatments panel."),
+               (r"the points, slopes and chamfers in the project are out of date: (.+)\. This check and the exported files use fresh ones", rf"The {CUTS} in your project are out of date: \1. Print Check and the exported files use new ones.", "To update your project, open the Add Printing Treatments panel."),
                (r"(.+ (?:is|are) switched off) in the project, so the part doesn't have (it|them)", r"\1 in your project, so your part doesn't have \2.", r"To have \2 again, select \2 in the tree and set Suppressed to false.")))
 _ONE = ((r"one valid solid, please: 1 solids, valid False", "Your part is one solid, but FreeCAD finds errors in its shape.", "Repair the drawing. Your part can't be checked until then."),
         (r"one valid solid, please: (\d+) solids, .+", r"Your part has to be one solid, and FreeCAD finds \1.", "Join them, or repair the drawing. Your part can't be checked until then."))
@@ -121,16 +121,16 @@ def gap(text):
     """one line of printnote.problems() for a person: ("missing" or "problem", which field, the words). A line it doesn't know stays as it is"""
     field, _, rest = text.partition(": "); m = lambda end: rest[:rest.index(end)] if end in rest else None
     if field == "up": return "missing", FIELDS[0], POSITION
-    if field == "why_up": return "missing", FIELDS[0], 'Print position: write why you chose it. Example: "no overhangs".'
+    if field == "why_up": return "missing", FIELDS[0], 'Print Position: write why you chose it. Example: "no overhangs".'
     if field == "loads":
         if m(": pulls across the layers"): return "problem", field, f"'{m(': pulls across the layers')}' pulls the layers apart in this print position. Choose another print position, or say why it holds."
-        if m(": `stretch`"): return "missing", field, f"{m(': `stretch`')}: which way does it pull? Click a face or an edge on the model, then Use the selected face or edge."
+        if m(": `stretch`"): return "missing", field, f"{m(': `stretch`')}: which way does it pull? Click a face or an edge on the model, then Use the Selected Face or Edge."
         return "missing", field, "A load has no name. Write what pulls or bends the part." if "no `what`" in rest else LOADS
     if field == "fits":
         if m(": `clearance`"): return "missing", field, f"{m(': `clearance`')}: how much room does it have, in mm? A press fit is below 0."
         if m(": `why`"): return "missing", field, f"{m(': `why`')}: why that much room? Example: \"it slides in\"."
         return "missing", field, "A fit has no name. Write what goes in or on the part." if "no `what`" in rest else FITS
-    if field == "top_chamfer": return "missing", FIELDS[3], "Top edges: choose a size in the panel."
+    if field == "top_chamfer": return "missing", FIELDS[3], "Top Edges: choose a size in the panel."
     if field == "support": return "missing", FIELDS[4], 'The support choice in your .print.json file isn\'t a known one. Write "slicer", or take the line out.'
     if field == "slopes": return "missing", FIELDS[4], 'The slopes line in your .print.json file isn\'t a known one. Write false, or take the line out.'
     if field == "exceptions": return "missing", field, "An exception in your .print.json file isn't complete. It needs a rule, a place and a reason."
@@ -138,22 +138,24 @@ def gap(text):
 
 
 def verdict(r):
-    """a receipt, with the part and its note kept apart: {shape: the head's words, missing: [field], problems: [words], gaps: [words]}. A load that pulls the layers apart is a finding too"""
-    none = [f for f in r["fails"] if f["rule"] == "note" and today(f["text"]).startswith("no About your part file")]; gaps = [gap(f["text"]) for f in r["fails"] if f["rule"] == "note" and f not in none]
-    problems = ["The load " + t.replace("or say why it holds", "or say in the About your part panel why it holds") if g == "loads" else t for k, g, t in gaps if k == "problem"]
-    fails = [f for f in r["fails"] if f["rule"] != "note"]; n, w = len(fails) + len(problems), len(r["warns"]); up = not none and not any(f["text"].startswith("up:") for f in r["fails"] if f["rule"] == "note")
+    """a receipt, with the part and its note kept apart: {shape: the head's words, go: that it can be exported (only when it can), missing: [field], problems: [words], gaps: [words]}. A load that pulls the layers apart is a finding too"""
+    none = [f for f in r["fails"] if f["rule"] == "note" and today(f["text"]).startswith("no About Your Part file")]; gaps = [gap(f["text"]) for f in r["fails"] if f["rule"] == "note" and f not in none]
+    problems = ["The load " + t.replace("or say why it holds", "or say in the About Your Part panel why it holds") if g == "loads" else t for k, g, t in gaps if k == "problem"]
+    ok = r["result"] == "OK"; fails = [f for f in r["fails"] if f["rule"] != "note"]; n, w = len(fails) + len(problems), len(r["warns"]); up = not none and not any(f["text"].startswith("up:") for f in r["fails"] if f["rule"] == "note")
     if fails and ("measured" not in r or any(f["rule"] == "solid" for f in fails)): shape = "Your part isn't checked. Repair the drawing first."
-    elif not up: shape = "Your part isn't checked yet. First choose a print position in the About your part panel."
+    elif not up: shape = "Your part isn't checked yet. First choose a print position in the About Your Part panel."
     elif "measured" not in r: shape = "Your part isn't checked."
-    else: shape = "Findings: " + (", ".join([f"{n} to fix" if n else "nothing to fix"] + ([f"{w} to review"] if w else [])) if n or w else "none")
+    elif n: shape = f"Findings: {n} to fix" + (f", {w} to review" if w else "")
+    else: shape = ("Nothing to fix" if w else "No findings") + ("" if ok else " so far") + (f", {w} to review." if w else ".")
     missing = list(FIELDS[:3]) if none else [f for f in FIELDS if any(k == "missing" and g == f for k, g, _ in gaps)]
     words = [POSITION, LOADS, FITS] if none else [t for k, _, t in gaps if k == "missing"]
-    return dict(shape=shape, missing=missing, gaps=words, problems=problems)
+    go = "" if not ok else f"You can export your part when you've looked at {'them' if w > 1 else 'it'}." if w else "Your part is ready to export."
+    return dict(shape=shape, go=go, missing=missing, gaps=words, problems=problems)
 
 
 def news(text):
     """why a treatment is out of date (treatment.changed), in the panels' names"""
-    return today(text).replace("the printer's numbers changed", "your printer settings changed").replace("the answers in About your part changed", "your answers in About your part changed")
+    return today(text).replace("the printer's numbers changed", "your printer settings changed").replace("the answers in About Your Part changed", "your answers in About Your Part changed")
 
 
 def position(text):
@@ -165,7 +167,7 @@ def _said(say):
     """what the chain says to do about one finding, in the panel's words"""
     say = today(say); m = re.fullmatch(r"It got no slope: (.+)\. Change the drawing there, or use a support\.", say)
     if m: return f"A slope couldn't be added here because {NO_SLOPE.get(m[1], m[1])}. Change the drawing here, or use a support."
-    if say.startswith("Slopes are turned off in the About your part file."): return "Slopes are turned off in the About your part panel. Change the drawing here, or use a support."
+    if say.startswith("Slopes are turned off in the About Your Part file."): return "Slopes are turned off in the About Your Part panel. Change the drawing here, or use a support."
     return "Turn on supports in your slicer for this area." if say == "Turn on supports in your slicer for this place." else position(say)
 
 
@@ -207,7 +209,7 @@ def with_support(note, choice):
 def support_words(r):
     """what the export says when the slicer must do something; "" when nothing hangs"""
     if support(r) != "slicer": return ""
-    n = len(hanging(r)); return (f"Turn on supports in your slicer. Print check has {n} finding{'s' if n > 1 else ''} that show{'' if n > 1 else 's'} where they're needed. "
+    n = len(hanging(r)); return (f"Turn on supports in your slicer. Print Check has {n} finding{'s' if n > 1 else ''} that show{'' if n > 1 else 's'} where they're needed. "
                                  "Review the slicer's preview too, because it may also fill holes that don't need support.")
 
 
@@ -228,24 +230,24 @@ def top_words(r):
 
 def applied(own):
     """(where the points, slopes and chamfers of a part stand, the button's words, does the button lose a person's work); own: treatment.look()"""
-    if own is None: return "aren't in your project yet.", "Add them to your project", False
+    if own is None: return "aren't in your project yet.", "Add Them to Your Project", False
     off = f" Switched off, and {'they stay' if len(own['off_names']) > 1 else 'it stays'} off: {', '.join(own['off_names'])}." if own["off_names"] else ""; old = f"out of date: {', '.join(own['stale'])}"; old = news(old)
-    if own["by_hand"]: return "are in your project, with your own changes: " + "; ".join(own["by_hand"]) + "." + (f" They may be {old}." if own["stale"] else "") + " If you replace them, the new ones go to the end of the body and your changes are lost." + off, "Replace my changes", True
-    return (f"are in your project, but they are {old}." if own["stale"] else "are in your project, and up to date.") + off, "Renew them" if own["stale"] else "Make them again", False
+    if own["by_hand"]: return "are in your project, with your own changes: " + "; ".join(own["by_hand"]) + "." + (f" They may be {old}." if own["stale"] else "") + " If you replace them, the new ones go to the end of the body and your changes are lost." + off, "Replace My Changes", True
+    return (f"are in your project, but they are {old}." if own["stale"] else "are in your project, and up to date.") + off, "Renew Them" if own["stale"] else "Make Them Again", False
 
 
 def cuts(notes):
     """what the parts get, in words: no slopes when every part has them turned off"""
-    return "hole points and chamfers" if notes and all((n or {}).get("slopes") is False for n in notes) else CUTS
+    return "pointed reliefs and chamfers" if notes and all((n or {}).get("slopes") is False for n in notes) else CUTS
 
 
 def export_words(notes):
     """the panels' first words, for the parts' notes"""
-    return (f"Prepare and export creates the files for your slicer. It adds {cuts(notes)} to a copy of your part, checks the result, then saves an STL, a STEP file and a receipt. Your sketches don't change.")
+    return (f"Export for Printing creates the files for your slicer. It adds {cuts(notes)} to a copy of your part, checks the result, then saves an STL, a STEP file and a receipt. Your sketches don't change.")
 
 
 def apply_words(notes):
-    return (f"Apply to project adds {cuts(notes)} to your project, as Part Design features at the end of the body. Use it to share the project with them in it, or to change them yourself. Your own features and sketches don't change.")
+    return (f"Add Printing Treatments adds {cuts(notes)} to your project, as Part Design features at the end of the body. Use it to share the project with them in it, or to change them yourself. Your own features and sketches don't change.")
 
 
 def layers_words(notes):
@@ -253,10 +255,10 @@ def layers_words(notes):
 
 
 def headline(r):
-    """one part's result for Prepare and export: the findings and the note each on their own line"""
+    """one part's result for Export for Printing: the findings and the note each on their own line"""
     v = verdict(r); w = len(r["warns"])
-    if r["result"] == "OK": return f"{r['part']} follows the print rules." + (f" Print check has {w} finding{'s' if w > 1 else ''} to review." if w else "")
-    return "\n".join([f"{r['part']} isn't ready to export. {v['shape'].rstrip('.')}.", *v["problems"], *(["Still missing in the About your part panel: " + ", ".join(v["missing"]) + "."] if v["missing"] else [])])
+    if r["result"] == "OK": return f"{r['part']} follows the print rules." + (f" Print Check has {w} finding{'s' if w > 1 else ''} to review." if w else "")
+    return "\n".join([f"{r['part']} isn't ready to export. {v['shape'].rstrip('.')}.", *v["problems"], *(["Still missing in the About Your Part panel: " + ", ".join(v["missing"]) + "."] if v["missing"] else [])])
 
 
 def up_words(up):

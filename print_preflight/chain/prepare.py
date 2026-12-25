@@ -5,7 +5,7 @@ import FreeCAD
 from . import printchamfer as pc, printnote as pn, slope as sl, teardrop as td
 
 V = FreeCAD.Vector
-ROLES = {"points": "Hole points", "slope": "Slope", "bottom": "Bed chamfer", "top": "Top chamfer"}
+ROLES = {"points": "Pointed relief", "slope": "Slope", "bottom": "Bed chamfer", "top": "Top chamfer"}
 
 
 def is_off(off, role, place):

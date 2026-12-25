@@ -10,13 +10,13 @@ import collections, copy, json, math, os
 
 Q = collections.namedtuple("Q", "key label start why")
 QUESTIONS = [
-    Q("nozzle", "Nozzle", "0.4", "The size of the hole the plastic comes out of. Most printers have 0.4."),
-    Q("line_outer", "Outer wall line", "0.42", "How wide your slicer draws the outside line of a wall. Look in its print settings under line width."),
-    Q("line_inner", "Inner wall line", "0.45", "The same for the lines behind it. A wall that is a whole number of lines wide prints without gaps."),
-    Q("layer_height", "Layer height", "0.2", "How thick one layer is, in your slicer's print settings. Most prints use 0.2."),
-    Q("bed_x", "Bed width", "220", "How far you can print from left to right. Your printer's data sheet has it."),
-    Q("bed_y", "Bed depth", "220", "How far you can print from front to back. Print check tells you when a part doesn't fit."),
-    Q("height", "Print height", "", "How high your printer can print. Leave it empty if you don't know. Then Print check doesn't look at the height."),
+    Q("nozzle", "Nozzle", "0.4", "The diameter of your printer's nozzle. Most printers come with a 0.4 mm nozzle."),
+    Q("line_outer", "Outer wall line width", "0.42", "The width of the outermost line of a wall. Your slicer lists this under line width."),
+    Q("line_inner", "Inner wall line width", "0.45", "The width of the other lines in a wall. Your slicer lists this under line width too."),
+    Q("layer_height", "Layer height", "0.2", "The thickness of one layer. Use the same layer height as in your slicer."),
+    Q("bed_x", "Bed width", "220", "The largest size your printer can print from left to right."),
+    Q("bed_y", "Bed depth", "220", "The largest size your printer can print from front to back."),
+    Q("height", "Print height", "", "The tallest part your printer can print. If you leave this empty, Print Check won't check the height of your part."),
 ]
 
 START = {q.key: q.start for q in QUESTIONS}
