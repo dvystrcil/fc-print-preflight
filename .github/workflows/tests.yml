@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Run every test file that needs no FreeCAD
-        run: tests/run_plain.sh | tee tests.log
+        run: tests/run_plain.sh | tee "$RUNNER_TEMP/tests.log"      # not in this folder: a test reads every file in it
       - name: Confirm they all ran to the end
         run: |
-          grep -qxE 'plain tests: OK \([1-9][0-9]* files\)' <<<"$(tail -1 tests.log)"
+          grep -qxE 'plain tests: OK \([1-9][0-9]* files\)' <<<"$(tail -1 "$RUNNER_TEMP/tests.log")"
