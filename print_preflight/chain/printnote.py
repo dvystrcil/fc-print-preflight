@@ -8,8 +8,8 @@
 #                                              stretch: the direction the load stretches the plastic. Layers are weakest
 #                                              pulled apart, so a stretch near `up` fails unless `accepted` says why it holds
 #    "fits": [{"what": "...", "clearance": 0.2, "why": "..."}],      mm, total (negative: a press fit)
-#    "top_chamfer": "bed",                     the edges that face up: "bed" gives them the bed side's size, "printer" (or no
-#                                              such line) the printer's own
+#    "top_chamfer": "none",                    the edges that face up. A part prints without a chamfer there, so "none" (or no such line)
+#                                              leaves them as drawn; "printer" gives them the printer's size, "bed" the bed side's
 #    "slopes": false,                          no slopes under what hangs, for a part that has to keep its shape. No such line: they are added
 #    "support": "slicer",                      your slicer supports what still hangs after the treatments: "starts in mid-air" is a
 #                                              warning then. No such line: not decided. Every place is listed either way
@@ -18,7 +18,7 @@
 import json, math
 
 RULES = ("bed", "bore", "slope", "wall", "air", "layer")
-TOPS = ("printer", "bed")
+TOPS = ("none", "printer", "bed")
 SUPPORTS = ("slicer",)
 ACROSS_DEG = 45.0          # a stretch closer than this to `up` pulls the layers apart more than it runs along them
 
@@ -80,8 +80,8 @@ def problems(note):
 
 
 def top_chamfer(note, profile):
-    """(the choice, mm) for the edges that face up. A choice it doesn't know counts as the printer's; problems() names it"""
-    c = profile["chamfer"]; return ("bed", float(c["first_layer"])) if note.get("top_chamfer") == "bed" else ("printer", float(c["top"]))
+    """(the choice, mm) for the edges that face up. No choice means none, and so does one it doesn't know; problems() names it"""
+    c = profile["chamfer"]; return {"bed": ("bed", float(c["first_layer"])), "printer": ("printer", float(c["top"]))}.get(note.get("top_chamfer"), ("none", 0.0))
 
 
 def slopes(note):

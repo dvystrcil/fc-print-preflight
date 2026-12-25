@@ -34,6 +34,7 @@ if (( INIT )); then
   "why_up": "",
   "loads": [{"what": "", "stretch": [0, 0, 0]}],
   "fits": [{"what": "", "clearance": null, "why": ""}],
+  "top_chamfer": "none",
   "exceptions": []
 }
 J

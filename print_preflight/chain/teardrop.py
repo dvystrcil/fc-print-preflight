@@ -88,18 +88,33 @@ def _solid_at(sh, p, r=0.02):
     return Part.makeSphere(r, p).common(sh).Volume > 1e-9
 
 
-def classify(sh, up, flank_deg, apex, overhang_deg, exclude=None):
-    """[(report, cutter or None)] for every bore of sh, as teardrop() would treat it"""
-    return [(rep, cut) for rep, cut, _ in _classify(sh, up, flank_deg, apex, overhang_deg, exclude)]
+def classify(sh, up, flank_deg, apex, overhang_deg, exclude=None, room=None):
+    """[(report, cutter or None)] for every bore of sh, as teardrop() would treat it. room: a cone that would leave less than this many mm
+    of plastic above it isn't made, and the report's action is "no room". Without it every roof gets its cone"""
+    return [(rep, cut) for rep, cut, _ in _classify(sh, up, flank_deg, apex, overhang_deg, exclude, room)]
 
 
-def exact(sh, up, flank_deg, apex, overhang_deg, exclude=None):
+def exact(sh, up, flank_deg, apex, overhang_deg, exclude=None, room=None):
     """the cutters as numbers, not rounded, to draw them as sketches (treatment.py): [dict(kind "point": start,
     axis, r, length, apex | kind "cone": start, axis, r, r_in, height; centre: the bore's middle)]"""
-    return [x for _, cut, x in _classify(sh, up, flank_deg, apex, overhang_deg, exclude) if cut is not None]
+    return [x for _, cut, x in _classify(sh, up, flank_deg, apex, overhang_deg, exclude, room) if cut is not None]
 
 
-def _classify(sh, up, flank_deg, apex, overhang_deg, exclude=None):
+def _has_room(sh, e, ax, r, r_in, h, room):
+    """is there plastic everywhere a cone over this roof would cut, and `room` more above it? The hole up the middle (r_in) doesn't count"""
+    for up in (0.0, room):
+        need = Part.makeCone(r, r_in, h, e + ax * up, ax)
+        if r_in: need = need.cut(Part.makeCylinder(r_in + 1e-3, h + 2, e + ax * (up - 1), ax))
+        if need.common(sh).Volume < 0.995 * need.Volume: return False
+    # a tip has hardly any volume, so its height is measured: along the axis, or all round the hole up the middle
+    side = ax.cross(FreeCAD.Vector(1, 0, 0) if abs(ax.x) < 0.9 else FreeCAD.Vector(0, 1, 0)); side.normalize(); H = h + room
+    for k in range(8 if r_in else 1):
+        p = e + (FreeCAD.Rotation(ax, 45 * k).multVec(side) * (r_in + 0.01) if r_in else FreeCAD.Vector())
+        if sh.common(Part.makeLine(p, p + ax * H)).Length < H - 1e-3: return False
+    return True
+
+
+def _classify(sh, up, flank_deg, apex, overhang_deg, exclude=None, room=None):
     up = V(up); up.normalize()
     bs = bores(sh); res = []
     for foot, a, r, ivs in bs:
@@ -129,6 +144,8 @@ def _classify(sh, up, flank_deg, apex, overhang_deg, exclude=None):
                 if wall < overhang_deg: cut = point(foot + a * t0, a, up, r, t1 - t0, apex)
             if exclude is not None and exclude(mid, ax, r):
                 rep["action"] = "excluded"; cut = None
+            elif room is not None and num["kind"] == "cone" and not _has_room(sh, e, ax, r, r_in, h, room):
+                rep["action"] = "no room"; rep["roof"] = tuple(round(x, 3) for x in e); cut = None
             else:
                 rep["action"] = {"flat": "teardrop", "tilted": "teardrop", "roof": "cone"}.get(rep["kind"]) if cut is not None else "none"
             res.append((rep, cut, num))
@@ -140,9 +157,9 @@ def _perp(a):
     p.normalize(); return p
 
 
-def teardrop(sh, up, flank_deg, apex, overhang_deg, exclude=None):
+def teardrop(sh, up, flank_deg, apex, overhang_deg, exclude=None, room=None):
     """(new shape, report): every bore that bridges gets its point (above); the rest listed"""
-    res = classify(sh, up, flank_deg, apex, overhang_deg, exclude)
+    res = classify(sh, up, flank_deg, apex, overhang_deg, exclude, room)
     new = sh
     for rep, cut in res:
         if cut is not None: new = new.cut(cut)
@@ -150,11 +167,11 @@ def teardrop(sh, up, flank_deg, apex, overhang_deg, exclude=None):
     return new, [rep for rep, _ in res]
 
 
-def missing(sh, up, flank_deg, apex, overhang_deg, exclude=None):
+def missing(sh, up, flank_deg, apex, overhang_deg, exclude=None, room=None):
     """the bores that need a point and have none: [report]. A flat or tilted bore is pointed when the spot apex/2 above
     its circle, toward up, is empty along its middle; a roof when the spot just above it is empty"""
     up = V(up); up.normalize(); out = []
-    for rep, cut in classify(sh, up, flank_deg, apex, overhang_deg, exclude):
+    for rep, cut in classify(sh, up, flank_deg, apex, overhang_deg, exclude, room):
         if cut is None: continue
         c = V(*rep["centre"]); a = V(*rep["axis"])
         if rep["kind"] == "roof":
@@ -166,3 +183,8 @@ def missing(sh, up, flank_deg, apex, overhang_deg, exclude=None):
             p = c + t * (rep["r"] + apex / 2)
         if _solid_at(sh, p): out.append(rep)
     return out
+
+
+def flat_roofs(sh, up, flank_deg, apex, overhang_deg, room, exclude=None):
+    """the roofs that stay flat because a cone has no room there: [report], its "roof" the middle of the flat"""
+    return [rep for rep, _ in classify(sh, up, flank_deg, apex, overhang_deg, exclude, room) if rep["action"] == "no room"]

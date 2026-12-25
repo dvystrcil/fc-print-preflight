@@ -40,10 +40,15 @@ class Chain(unittest.TestCase):
         self.assertTrue(os.path.isfile(self.at("out/b.step"))); self.assertEqual(rc.load(self.at("out/b.receipt.json")), r)
 
     def test_the_top_edges_can_have_the_beds_size(self):
-        p = bracket(self.at("b.FCStd")); a, = self.go(p); self.assertNotIn("top_chamfer", a["prepared"]); b, = self.go(p, lambda l, o: dict(NOTE, top_chamfer="bed")); self.assertEqual(b["result"], "OK", self.text(b))
-        self.assertEqual(b["prepared"]["top_chamfer"], dict(choice="bed", size=0.5, smaller=0)); self.assertEqual(b["prepared"]["top_chamfers"], a["prepared"]["top_chamfers"]); self.assertGreater(b["measured"]["volume"], a["measured"]["volume"])
+        p = bracket(self.at("b.FCStd")); a, = self.go(p); self.assertEqual(a["prepared"]["top_chamfer"], dict(choice="none", size=0.0, smaller=0)); self.assertEqual(a["prepared"]["top_chamfers"], 0); self.assertNotIn("top chamfers (", "\n".join(ch.report([a]))); b, = self.go(p, lambda l, o: dict(NOTE, top_chamfer="bed")); self.assertEqual(b["result"], "OK", self.text(b))
+        self.assertEqual(b["prepared"]["top_chamfer"], dict(choice="bed", size=0.5, smaller=0)); self.assertGreater(b["prepared"]["top_chamfers"], 0); self.assertLess(b["measured"]["volume"], a["measured"]["volume"])
         self.assertIn("top chamfers (0.5 mm, the same as the bed side)", "\n".join(ch.report([b]))); self.assertTrue(rc.differences(a, b))
-        c, = self.go(p, lambda l, o: dict(NOTE, top_chamfer="printer")); self.assertEqual((c["stl_sha256"], c["prepared"]["top_chamfer"]["size"]), (a["stl_sha256"], 1.0))
+        c, = self.go(p, lambda l, o: dict(NOTE, top_chamfer="printer")); self.assertEqual((c["prepared"]["top_chamfers"], c["prepared"]["top_chamfer"]["size"]), (b["prepared"]["top_chamfers"], 1.0)); self.assertLess(c["measured"]["volume"], b["measured"]["volume"])
+
+    def test_a_file_without_the_choice_is_said_until_it_is_made(self):
+        """such a file meant the printer's size until 0.2.0. The part gets none, and the check says so; it still comes out"""
+        p = bracket(self.at("b.FCStd")); said = lambda r: [w["text"] for w in r["warns"] if "says nothing about top chamfers" in w["text"]]; a, = self.go(p); b, = self.go(p, lambda l, o: dict(NOTE, top_chamfer="none")); self.assertEqual((len(said(a)), said(b), a["result"]), (1, [], "OK")); self.assertEqual(a["stl_sha256"], b["stl_sha256"])
+        c, = self.go(p, lambda l, o: {k: v for k, v in NOTE.items() if k != "loads"}); self.assertEqual((said(c), c["result"]), ([], "FAILED"))      # not filled in yet: a new file, not an old one
 
     def test_a_part_too_big_for_the_bed_is_said(self):
         """a warning: the same files come out. A profile without a bed says nothing"""

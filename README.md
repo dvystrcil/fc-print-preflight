@@ -45,8 +45,9 @@ from a package manager, Flatpak or Snap.
 2. Click **About Your Part**. The green sheet is your printer's bed, and the orange lines are layers.
 3. Keep the suggested print position, or choose another one in the list. To use a face of your own, click it on the model, then
    click the button below it, for example **Put Face6 on the Bed**.
-4. Choose the chamfer on the top edges: the printer's size, or the same as the bed side. If an area has to keep its shape, turn off
-   **Add slopes under overhangs**.
+4. The top edges get no chamfer, because a part prints without one. If you want them less sharp, choose the printer's size or the
+   same as the bed side. Each flat face then gets one size all the way round, the largest that every edge has room for, or none.
+   If an area has to keep its shape, turn off **Add slopes under overhangs**.
 5. Add the loads and the fits. The lines at the top say what is still missing.
 6. Click **OK**. **Print Check** opens.
 7. Click a finding in the list to see it on the model. Red findings need a fix. Orange findings are for you to judge.
@@ -73,7 +74,7 @@ The sizes have no unit: write `Printed.WALL4 + 1`, not `+ 1 mm`. If you choose a
 the sketches follow. One undo takes the spreadsheet away again.
 
 **Sharing the project itself:** the files from **Export for Printing** have the pointed reliefs, slopes and chamfers, but your project doesn't. If
-others should get them too, click **Add Printing Treatments**. It adds *Pointed relief*, *Slope*, *Bed chamfer* and *Top chamfer* at the end of
+others should get them too, click **Add Printing Treatments**. It adds *Pointed relief*, *Slope*, *Bed chamfer* and, if you chose one, *Top chamfer* at the end of
 the body, those that the part needs.
 
 ![The hook with its pointed relief and chamfers as three features in the tree](docs/apply.png)
@@ -85,6 +86,8 @@ the body, those that the part needs.
 - After a change to the shape, your answers or the printer, **Print Check** says they are out of date. The exported files are right either way.
   Click **Renew Them** to bring the project up to date. The old ones are replaced, never stacked.
 - If you changed or moved one by hand, your version is used, also in the files. **Replace My Changes** starts again from fresh ones.
+- A hole that ends in a flat roof gets a cone over it, so that it needs no support. If the cone would cut through the floor above, it is
+  left out, and **Print Check** says so.
 - An edge that FreeCAD can't chamfer cleanly inside the project stays sharp there, and the panel says how many.
 - A part without a Body has no history to add to. Select the solid, and make a new Body in Part Design first.
 

@@ -4,5 +4,6 @@
   "loads": [{"what": "a bag hangs on the arm and bends it down", "stretch": [0, 1, 0]},
             {"what": "the arm levers the back plate off the wall", "stretch": [0, 0, 1]}],
   "fits": [{"what": "M4 screw through the back plate", "clearance": 0.5, "why": "slides in; the head holds the hook"}],
+  "top_chamfer": "printer",
   "exceptions": []
 }

@@ -80,6 +80,7 @@ def one(o, history, label, note, profile, out, name, own=None):
     if own:
         r["warns"] += [_f("treatment", t) for t in own["said"]]
         if own["off_names"]: r["prepared"]["off"] = own["off_names"]
+    if "top_chamfer" not in note and not pn.problems(note) and "by_hand" not in r["prepared"]: r["warns"].append(_f("treatment", "the About Your Part file says nothing about top chamfers, so the part gets none. Before version 0.2.0 it got the printer's size"))
     got = tr.allow(pk.check(new, note, profile), own); r["fails"] += got["fails"]; r["warns"] += got["warns"]
     r["warns"] += [f for f in layers.check(new, up, profile) if not pn.excepted(note, f["rule"], f["at"])]
     for f in r["warns"]:                                          # why nothing was built up to it
@@ -135,7 +136,7 @@ def report(rs):
     for r in rs:
         out.append(f"{r['part']}: {r['result']}")
         if r.get("prepared"):
-            t = r["prepared"].get("top_chamfer"); size = f" ({t['size']:g} mm, " + ("the same as the bed side" if t["choice"] == "bed" else "the printer's size") + (f"; {t['smaller']} smaller for lack of room" if t["smaller"] else "") + ")" if t else ""
+            t = r["prepared"].get("top_chamfer"); t = t if t and t["size"] else None; size = f" ({t['size']:g} mm, " + ("the same as the bed side" if t["choice"] == "bed" else "the printer's size") + (f"; {t['smaller']} smaller for lack of room" if t["smaller"] else "") + ")" if t else ""
             if "by_hand" in r["prepared"]: out.append("  added nothing: the project's own points, slopes and chamfers were changed by hand, and are used as they are")
             else: out.append("  added " + ", ".join(f"{v} {k.replace('_', ' ')}" + (size if k == "top_chamfers" else "") for k, v in r["prepared"].items() if k not in ("top_chamfer", "off")))
         if r.get("measured"): out.append("  size {} x {} x {} mm as printed, {:.1f} cm3".format(*r["measured"]["size"], r["measured"]["volume"] / 1000))

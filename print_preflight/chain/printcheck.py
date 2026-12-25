@@ -144,7 +144,10 @@ def check(sh, note, profile):
         if room: add("bed", f"first-layer edge: {what}", at)
         elif not pn.excepted(dict(exceptions=ex), "bed", at): warns.append(dict(rule="bed", text="first-layer edge left sharp: too narrow there for the chamfer", at=at))
     t = profile["teardrop"]; T = dict(flank_deg=float(t["flank_deg"]), apex=float(t["apex"]), overhang_deg=float(t["overhang_deg"]))
-    for b in td.missing(sh, up, **T): add("bore", f"{b['kind']} bore r {b['r']}: its top bridges and has no point", _r(b["centre"]))
+    room = pn.wall_profile(profile)["min_floor"]
+    for b in td.missing(sh, up, room=room, **T): add("bore", f"{b['kind']} bore r {b['r']}: its top bridges and has no point", _r(b["centre"]))
+    for b in td.flat_roofs(sh, up, room=room, **T):
+        if not pn.excepted(dict(exceptions=ex), "bore", _r(b["centre"])): warns.append(dict(rule="bore", text=f"upright bore r {b['r']}: its roof stays flat, because a cone over it would leave less than {room:.2f} above it", at=_r(b["roof"])))
     for b in steep(sh, up, T["apex"]): add("bore", f"bore r {b['r']}: too steep a point; the profile's stands {T['apex']} over the circle", b["at"])
     w = pn.wall_profile(profile)
     for kind, mm, at in thin(sh, up, **w):
