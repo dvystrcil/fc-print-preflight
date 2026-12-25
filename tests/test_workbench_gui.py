@@ -275,7 +275,7 @@ class Window(unittest.TestCase):
     def seen(self, up, p):
         """(up as it is on the screen, how much of the free part of the view the part takes on its tighter side, how far its middle is from the free part's)"""
         v = Gui.activeDocument().activeView(); q = v.getCameraNode().orientation.getValue().inverse().getValue(); w, h = v.getSize()
-        P = [v.getPointOnScreen(V(*p)) for t in notepanel.where.orient().triangles(self.body.Shape) for p in t]; span = lambda i: max(p[i] for p in P) - min(p[i] for p in P); f0, f1 = p.layers.free(); g = v.graphicsView(); edge = p.form.mapToGlobal(QtCore.QPoint(0, 0)).x() - g.mapToGlobal(QtCore.QPoint(0, 0)).x()
+        P = [v.getPointOnScreen(V(*p)) for t in notepanel.where.orient().triangles(self.body.Shape) for p in t]; span = lambda i: max(p[i] for p in P) - min(p[i] for p in P); f0, f1 = p.layers.free(); g = marks.canvas(v); edge = p.form.mapToGlobal(QtCore.QPoint(0, 0)).x() - g.mapToGlobal(QtCore.QPoint(0, 0)).x()
         self.assertGreater(min(q[0] for q in P), 0); self.assertLess(max(q[0] for q in P), edge)          # the form covers the view's right side: nothing of the part is under it
         mid = lambda i: (max(p[i] for p in P) + min(p[i] for p in P)) / 2
         return App.Rotation(*q).multVec(V(*up).normalize()), max(span(0) / w / (f1 - f0), span(1) / h), max(abs(mid(0) / w - (f0 + f1) / 2), abs(mid(1) / h - 0.5))
@@ -298,7 +298,7 @@ class Window(unittest.TestCase):
 
     def test_what_a_panel_leaves_free(self):
         """over the right side, over the left side, beside the view, hidden, and over nearly all of it"""
-        v = Gui.activeDocument().activeView(); mw = Gui.getMainWindow(); g = v.graphicsView(); x0 = g.mapTo(mw, QtCore.QPoint(0, 0)).x(); n = g.width(); l = marks.Layers(self.doc); l.form = w = W.QWidget(mw); self.addCleanup(w.deleteLater)
+        v = Gui.activeDocument().activeView(); mw = Gui.getMainWindow(); g = marks.canvas(v); x0 = g.mapTo(mw, QtCore.QPoint(0, 0)).x(); n = g.width(); l = marks.Layers(self.doc); l.form = w = W.QWidget(mw); self.addCleanup(w.deleteLater)
         for x, wide, want in ((0.6 * n, 0.4 * n, (0, 0.6)), (0, 0.3 * n, (0.3, 1)), (-200, 200, (0, 1)), (0.05 * n, 0.95 * n, (0, 1))):
             w.setGeometry(round(x0 + x), 200, round(wide), 300); w.show(); spin(2); self.assertEqual([round(c, 2) for c in l.free()], [round(c, 2) for c in want], (x, wide))
         w.setGeometry(round(x0 + 0.6 * n), 200, 300, 300); w.hide(); self.assertEqual(l.free(), (0, 1))
@@ -551,7 +551,7 @@ class Window(unittest.TestCase):
 
     def green(self):
         """how much of the view is the bed"""
-        spin(30); i = Gui.activeDocument().activeView().graphicsView().grab().toImage(); return sum(1 for x in range(0, i.width(), 4) for y in range(0, i.height(), 4) if (lambda c: c.green() > c.red() + 15 and c.green() > c.blue() + 8)(i.pixelColor(x, y)))
+        spin(30); i = marks.canvas(Gui.activeDocument().activeView()).grab().toImage(); return sum(1 for x in range(0, i.width(), 4) for y in range(0, i.height(), 4) if (lambda c: c.green() > c.red() + 15 and c.green() > c.blue() + 8)(i.pixelColor(x, y)))
 
     def test_the_bed_is_there_at_every_layer_and_goes_with_the_panel(self):
         """the owner, 2026-12-24: "for layers we should probably add the green print plate" """
@@ -579,7 +579,7 @@ class Window(unittest.TestCase):
 
     def test_from_above_the_part_is_beside_the_panel(self):
         """2026-12-24: half of the part was behind the panel, which FreeCAD lays over the view"""
-        self.noted(); v = Gui.activeDocument().activeView(); tris = where.orient().triangles(self.body.Shape); mw = Gui.getMainWindow(); g = v.graphicsView(); x0 = g.mapTo(mw, QtCore.QPoint(0, 0)).x(); n = g.width()
+        self.noted(); v = Gui.activeDocument().activeView(); tris = where.orient().triangles(self.body.Shape); mw = Gui.getMainWindow(); g = marks.canvas(v); x0 = g.mapTo(mw, QtCore.QPoint(0, 0)).x(); n = g.width()
         for camera in ("Orthographic", "Perspective"):
             v.setCameraType(camera); p = self.layers(); self.assertLess(p.marks.free()[1], 0.9, "the panel is over the view"); p.above.click(); spin(80); ok, much = self.strip(p, tris); shot("47-beside-the-panel-" + camera); self.assertTrue(ok, camera); self.assertGreater(much, 0.75)
             real = p.marks.form; p.marks.form = w = W.QWidget(mw); self.addCleanup(w.deleteLater)
@@ -599,7 +599,7 @@ class Window(unittest.TestCase):
         with open(self.note, "w") as f: f.write('{"up": [0, 0, -1], "why_up": "a test", "loads": "none: a test", "fits": "none: a test"}')
         v = Gui.activeDocument().activeView(); p = self.layers(); hang = next(k for k in range(p.s.count) if max(p.hangs(k)[0], default=0) > 5); p.slider.setValue(hang + 1); tint = {}
         for name, way in (("above", (0, 0, 1)), ("below", (0.2, 0.3, -1))):                      # printed upside down: its bed is at the top of the project
-            v.setViewDirection(way); v.fitAll(); spin(120); shot(f"46-bed-from-{name}"); with_bed = v.graphicsView().grab().toImage(); bed = p.marks.bed; p.marks.root.removeChild(bed); v.redraw(); spin(20); without = v.graphicsView().grab().toImage(); p.marks.root.addChild(bed); spin(5)
+            v.setViewDirection(way); v.fitAll(); spin(120); shot(f"46-bed-from-{name}"); with_bed = marks.canvas(v).grab().toImage(); bed = p.marks.bed; p.marks.root.removeChild(bed); v.redraw(); spin(20); without = marks.canvas(v).grab().toImage(); p.marks.root.addChild(bed); spin(5)
             x, y = 30, with_bed.height() // 2; a, b = with_bed.pixelColor(x, y), without.pixelColor(x, y); tint[name] = sum(abs(q) for q in (a.red() - b.red(), a.green() - b.green(), a.blue() - b.blue()))
         print("tint of the bed:", tint, file=OUT); self.assertGreater(tint["above"], 40); self.assertGreater(tint["below"], 5); self.assertLess(tint["below"], 0.45 * tint["above"])
 
@@ -695,6 +695,52 @@ class Window(unittest.TestCase):
         d.addObject("Part::Feature", "Block").Shape = Part.makeBox(10, 10, 10, V(40, 0, 0)); d.recompute(); d.saveAs(os.path.join(self.t.name, "two.FCStd"))
         for part in ("Arm", "Block"): noteform.save(os.path.join(self.t.name, f"two-{part}.print.json"), {"up": [0, 0, 1], "why_up": "a test", "loads": "none: a test", "fits": "none: a test"})
         p = checkpanel.CheckPanel(d); Gui.Control.showDialog(p); spin(); got = self.red(p.head)[0]; self.assertEqual(len(got), 1); self.assertRegex(got[0], r"^Arm\. Findings: \d+ to fix"); self.assertRegex(re.sub("<[^>]*>", "|", p.head.text()), r"Block\. (No findings|Nothing to fix, \d+ to review)\.$"); print("two parts", p.head.text(), file=OUT); p.reject()
+
+    # --- the 3D view and PySide (vt350#491): a wrapper that outlives its view can crash FreeCAD when a later panel closes
+    def views_in_the_map(self):
+        """(the 3D views in Shiboken's map of C++ objects, those of them that are closed), by their wrappers' addresses. The map can only be printed, to stderr"""
+        import shiboken6
+        with tempfile.TemporaryFile("w+") as f:
+            sys.stderr.flush(); keep = os.dup(2); os.dup2(f.fileno(), 2)
+            try: shiboken6.Shiboken.dumpWrapperMap()
+            finally: os.dup2(keep, 2); os.close(keep)
+            f.seek(0); text = f.read()
+        self.assertIn("WrapperMap size", text); live = {hex(shiboken6.getCppPointer(w)[0] + k) for w in Gui.getMainWindow().findChildren(W.QGraphicsView) for k in (0, 16)}      # 16: its second base, QPaintDevice
+        got = re.findall(r"key: (0x[0-9a-f]+), value: (0x[0-9a-f]+) \(\S*QGraphicsView,", text); return {v for _, v in got}, {v for k, v in got if k not in live}
+
+    def second(self):
+        """a second project beside the first, and its window is the active one"""
+        p = os.path.join(self.t.name, "second.FCStd"); shutil.copy(self.p, p); shutil.copy(os.path.join(EX, "wall-hook.print.json"), p[:-6] + ".print.json"); d = App.openDocument(p); d.Label = "Second"; spin(); return d
+
+    def test_no_view_of_a_closed_project_stays_in_the_map(self):
+        for make in (notepanel.NotePanel, layerspanel.LayersPanel, checkpanel.CheckPanel):
+            with self.subTest(make.__name__):
+                before = self.views_in_the_map()[1]; d = self.second(); p = make(d); Gui.Control.showDialog(p); spin(); widgets(); self.assertTrue(self.views_in_the_map()[0], "the test sees the view while it is open"); p.reject(); spin(5); App.closeDocument(d.Name); spin(5)
+                self.assertEqual(self.views_in_the_map()[1] - before, set())
+
+    def test_each_panel_gets_the_view_of_its_own_project(self):
+        """also when another project is in front, and after the windows changed places"""
+        d = self.second(); e = App.newDocument("Third"); spin(); view = lambda x: Gui.getDocument(x.Name).ActiveView; other = [x for x in (self.doc, d, e)]
+
+        def window(g):
+            while not isinstance(g, W.QMdiSubWindow): g = g.parentWidget()
+            return g
+        def title(g): return window(g).windowTitle()
+        try:
+            for front in (e, self.doc, d):
+                App.setActiveDocument(front.Name); Gui.getMainWindow().setActiveWindow(view(front)); spin(5); self.assertTrue(marks.canvas(view(front)).isVisible())
+                for x in other: self.assertTrue(title(marks.canvas(view(x))).startswith(x.Label + " :"), (front.Label, x.Label, title(marks.canvas(view(x)))))
+            w = window(marks.canvas(view(self.doc))); w.hide(); spin(5); g = marks.canvas(view(self.doc)); self.assertFalse(g.isVisible()); self.assertTrue(title(g).startswith(self.doc.Label + " :"), "a hidden window"); w.show(); spin(5)
+            App.closeDocument(d.Name); d = None; spin(5); self.assertTrue(title(marks.canvas(view(e))).startswith("Third :")); self.assertTrue(title(marks.canvas(view(self.doc))).startswith(self.doc.Label + " :"))
+        finally:
+            for x in (d, e):
+                if x: App.closeDocument(x.Name)
+
+    def test_a_panel_opens_when_its_view_is_not_found(self):
+        """then the panel counts as covering nothing: the part is in the middle of the whole view"""
+        find = marks.canvas; marks.canvas = lambda view: None; self.addCleanup(setattr, marks, "canvas", find)
+        for name in ("Note", "Layers"): self.open("PrintPreflight_" + name); self.assertTrue(self.now()); Gui.Control.closeDialog(); spin(5)
+        l = marks.Layers(self.doc); l.form = W.QWidget(); self.assertEqual(l.free(), (0, 1))
 
     def test_the_buttons_open_their_panels(self):
         

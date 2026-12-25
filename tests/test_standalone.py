@@ -9,7 +9,7 @@ import ast, glob, os, re, subprocess, sys, unittest, zipfile
 WB = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); PACK = os.path.join(WB, "print_preflight"); CHAIN = os.path.join(PACK, "chain")
 OLD = os.path.join(WB, "../freecad")                               # vt350's own scripts import the shared modules from here
 SHARED = ("floating", "meshcheck", "printchamfer", "printnote", "teardrop")
-KNOWN = {"FreeCAD", "FreeCADGui", "Mesh", "MeshPart", "Part", "Sketcher", "PySide", "pivy", "numpy", "shapely"}      # what FreeCAD brings
+KNOWN = {"FreeCAD", "FreeCADGui", "Mesh", "MeshPart", "Part", "Sketcher", "PySide", "shiboken6", "pivy", "numpy", "shapely"}      # what FreeCAD brings
 
 ALLOWED = {"print_preflight/where.py": "the owner's printer: the profile of the vt350 checkout the folder is linked from. A copy hasn't got it, and asks"}
 

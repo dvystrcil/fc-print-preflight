@@ -4,9 +4,19 @@ import math
 import FreeCAD as App
 import FreeCADGui as Gui
 from pivy import coin
-from PySide import QtCore
+from PySide import QtCore, QtWidgets as W
 
 from . import where
+
+
+def canvas(view):
+    """the widget that FreeCAD draws this 3D view on, or None: its window isn't among the main window's, or it was closed.
+    Not view.graphicsView(): that wrapper can outlive the view, and then FreeCAD can crash when a later panel closes (vt350#491).
+    Both lists are in the same order, whichever window is in front (MainWindow::windows() in FreeCAD's source)"""
+    mw = Gui.getMainWindow(); area = mw.findChild(W.QMdiArea); views, windows = mw.getWindows(), area.subWindowList() if area else []
+    if len(views) != len(windows): return None
+    # searched from the main window: PySide calls a widget "deleted" once the wrapper it was found through is gone
+    return next((g for v, w in zip(views, windows) if v is view for g in mw.findChildren(W.QGraphicsView) if w.isAncestorOf(g)), None)
 
 
 class Overlay:
@@ -26,7 +36,8 @@ class Overlay:
 
     def free(self):
         """the strip of the view that the panel leaves free: (from, to), 0 to 1 across. All of it when only a sliver is left"""
-        g = self.view.graphicsView(); w = self.form
+        g = canvas(self.view); w = self.form
+        if g is None: return 0, 1
         while w and w.parentWidget() and not w.parentWidget().isAncestorOf(g): w = w.parentWidget()
         if not w or not w.isVisible(): return 0, 1
         lo = (w.mapToGlobal(QtCore.QPoint(0, 0)).x() - g.mapToGlobal(QtCore.QPoint(0, 0)).x()) / g.width(); hi = lo + w.width() / g.width(); a, b = (0, min(1, lo)) if lo > 1 - hi else (max(0, hi), 1)
