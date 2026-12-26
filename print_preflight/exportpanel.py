@@ -9,17 +9,23 @@ import FreeCADGui as Gui
 from PySide import QtCore, QtGui, QtWidgets as W
 
 from . import noteform as nf, slicer, where
-from .checkpanel import Said, all_notes, label, notes, open_note
+from .checkpanel import Said, all_notes, label, open_note
 
 
 def folder(doc): return os.path.splitext(doc.FileName)[0] + "-print"
 
 
 def make(doc, profile, tmp):
-    """([receipt], where the files are), from a byte-for-byte copy of the saved project: the receipt names the project's own checksum"""
-    ch = where.chain(); copy = os.path.join(tmp, os.path.basename(doc.FileName)); shutil.copyfile(doc.FileName, copy); out = os.path.join(tmp, "out")
-    try: return ch.run(copy, notes(doc), ch.rc.load(profile), out), out
+    """([receipt], where the files are) for an open, saved project"""
+    try: return prepare(doc.FileName, profile, tmp)
     finally: App.setActiveDocument(doc.Name)
+
+
+def prepare(path, profile, tmp):
+    """the same for a project on the disk, from a byte-for-byte copy: the receipt names the project's own checksum. Another project may be active afterwards"""
+    ch = where.chain(); copy = os.path.join(tmp, os.path.basename(path)); shutil.copyfile(path, copy); out = os.path.join(tmp, "out")
+    def note(label, only): p = nf.note_path(path, label, only); return ch.pn.load(p) if os.path.isfile(p) else None
+    return ch.run(copy, note, ch.rc.load(profile), out), out
 
 
 def keep(src, dst):
@@ -32,7 +38,28 @@ def keep(src, dst):
     return names
 
 
-class ExportPanel:
+class ToSlicer:
+    """the buttons that open plate(), a 3MF, in the person's slicer"""
+    def slicer_buttons(self, v, button):
+        self.open = button("Open in My Slicer", self.send); self.open.hide(); self.other = button("Choose Another Slicer…", self.choose); self.other.hide(); self.sent = Said(); v.addWidget(self.sent)
+
+    def offer(self): p = where.slicer(); self.other.setVisible(bool(p) and self.open.isVisibleTo(self.form)); self.open.setToolTip(p or "The first time, you choose your slicer's program file")
+
+    def choose(self):
+        """ask for the slicer's program file. True: there is one now"""
+        p, _ = W.QFileDialog.getOpenFileName(self.form, "Choose Your Slicer's Program File", os.path.dirname(where.slicer()) or slicer.look_in())
+        if p: where.set_slicer(p); self.sent.say(f"Your slicer is {os.path.basename(p)}."); self.offer()
+        return bool(p)
+
+    def send(self):
+        """the slicer starts beside FreeCAD, and the person slices and prints there"""
+        if not where.slicer() and not self.choose(): return
+        p = where.slicer(); bad = slicer.start(p, self.plate()) if os.path.isfile(self.plate()) else "The 3MF isn't in the folder any more. Create the files again."
+        if bad: self.sent.say(bad, bad)
+        else: self.sent.say(f"{os.path.basename(p)} is starting with {os.path.basename(self.plate())}. This can take a few seconds. Check the printer and the filament there before you slice.")
+
+
+class ExportPanel(ToSlicer):
     NAME = "Export for Printing"
 
     def __init__(self, doc):
@@ -42,7 +69,7 @@ class ExportPanel:
         self.what = text()
         self.go = button("", self.run); self.state = Said(); v.addWidget(self.state); self.anyway = button("Save the Files Anyway", self.write); self.anyway.hide()
         self.note = button("Open the About Your Part Panel", lambda: open_note(doc, self.part, ExportPanel)); self.note.hide(); self.part = None
-        self.open = button("Open in My Slicer", self.send); self.open.hide(); self.other = button("Choose Another Slicer…", self.choose); self.other.hide(); self.sent = Said(); v.addWidget(self.sent)
+        self.slicer_buttons(v, button)
         self.folder = button("Open the Folder", lambda: QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(folder(doc)))); self.printer = text(); v.addStretch(); self.look()
 
     def look(self):
@@ -78,21 +105,6 @@ class ExportPanel:
         self.open.setVisible(os.path.isfile(self.plate())); self.offer()
 
     def plate(self): return os.path.join(folder(self.doc), os.path.splitext(os.path.basename(self.doc.FileName))[0] + ".3mf")
-
-    def offer(self): p = where.slicer(); self.other.setVisible(bool(p) and self.open.isVisibleTo(self.form)); self.open.setToolTip(p or "The first time, you choose your slicer's program file")
-
-    def choose(self):
-        """ask for the slicer's program file. True: there is one now"""
-        p, _ = W.QFileDialog.getOpenFileName(self.form, "Choose Your Slicer's Program File", os.path.dirname(where.slicer()) or slicer.look_in())
-        if p: where.set_slicer(p); self.sent.say(f"Your slicer is {os.path.basename(p)}."); self.offer()
-        return bool(p)
-
-    def send(self):
-        """the slicer starts beside FreeCAD, and the person slices and prints there"""
-        if not where.slicer() and not self.choose(): return
-        p = where.slicer(); bad = slicer.start(p, self.plate()) if os.path.isfile(self.plate()) else "The 3MF isn't in the folder any more. Create the files again."
-        if bad: self.sent.say(bad, bad)
-        else: self.sent.say(f"{os.path.basename(p)} is starting with {os.path.basename(self.plate())}. This can take a few seconds. Check the printer and the filament there before you slice.")
 
     def drop(self):
         if self.tmp: self.tmp.cleanup(); self.tmp = None

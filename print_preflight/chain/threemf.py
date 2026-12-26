@@ -48,19 +48,32 @@ def _places(sizes, bed):
     return [at[i] for i in range(len(sizes))]
 
 
+def _sizes(paths):
+    """[(x, y)] of each STL"""
+    of = {p: _stl(p)[0] for p in set(paths)}; return [tuple(max(q[a] for q in of[p]) - min(q[a] for q in of[p]) for a in (0, 1)) for p in paths]
+
+
+def fits(paths, bed):
+    """do these STLs fit on the bed, where write() puts them?"""
+    s = _sizes(paths); at = _places(s, bed)
+    return all(c - w / 2 >= -1e-3 and c + w / 2 <= b + 1e-3 for mid, size in zip(at, s) for c, w, b in zip(mid, size, bed))
+
+
 def write(path, title, parts, bed=None, settings=None):
-    """parts: [(name, its STL, lying as printed)]"""
-    meshes = [_stl(p) for _, p in parts]; low = [[min(p[a] for p in pts) for a in range(3)] for pts, _ in meshes]; high = [[max(p[a] for p in pts) for a in range(3)] for pts, _ in meshes]
+    """parts: [(name, its STL, lying as printed)]. One that is there more than once is stored once"""
+    once = {q: i for i, q in reversed(list(enumerate(parts)))}; first = [once[q] for q in parts]
+    read = {p: _stl(p) for _, p in once}; meshes = [read[p] for _, p in parts]; low = [[min(p[a] for p in pts) for a in range(3)] for pts, _ in meshes]; high = [[max(p[a] for p in pts) for a in range(3)] for pts, _ in meshes]
     at = _places([(h[0] - l[0], h[1] - l[1]) for l, h in zip(low, high)], bed or BED); meta = {"Title": title}
     if settings:
         meta.update(orca_published="1", orca_published_keys=json.dumps(list(settings)), orca_published_material_keys="[]", orca_published_config="".join(f"{k} = {v}\n" for k, v in settings.items()))
     x = ['<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n']
     x += [f' <metadata name="{k}">{escape(v)}</metadata>\n' for k, v in meta.items()] + [" <resources>\n"]      # the entries come first: OrcaSlicer reads them before the shapes
     for i, ((name, _), (pts, tris)) in enumerate(zip(parts, meshes), 1):
+        if first[i - 1] != i - 1: continue
         x += [f'  <object id="{i}" type="model" name={quoteattr(name)}><mesh><vertices>\n'] + [f'<vertex x="{a:.9g}" y="{b:.9g}" z="{c:.9g}"/>\n' for a, b, c in pts]
         x += ["</vertices><triangles>\n"] + [f'<triangle v1="{a}" v2="{b}" v3="{c}"/>\n' for a, b, c in tris] + ["</triangles></mesh></object>\n"]
     x.append(" </resources>\n <build>\n")
-    for i, ((cx, cy), l, h) in enumerate(zip(at, low, high), 1): x.append(f'  <item objectid="{i}" transform="1 0 0 0 1 0 0 0 1 {cx - (l[0] + h[0]) / 2:.6f} {cy - (l[1] + h[1]) / 2:.6f} {-l[2]:.6f}"/>\n')
+    for i, ((cx, cy), l, h) in enumerate(zip(at, low, high), 1): x.append(f'  <item objectid="{first[i - 1] + 1}" transform="1 0 0 0 1 0 0 0 1 {cx - (l[0] + h[0]) / 2:.6f} {cy - (l[1] + h[1]) / 2:.6f} {-l[2]:.6f}"/>\n')
     x.append(" </build>\n</model>\n")
     with zipfile.ZipFile(path, "w") as z:
         for n, t in (("[Content_Types].xml", TYPES), ("_rels/.rels", RELS), ("3D/3dmodel.model", "".join(x))):

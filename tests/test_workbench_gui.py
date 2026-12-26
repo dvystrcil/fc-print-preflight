@@ -10,7 +10,7 @@ import FreeCAD as App, FreeCADGui as Gui, Part
 from PySide import QtCore, QtWidgets as W
 
 SHOTS = os.environ["WB_SHOTS"]; OUT = open(os.path.join(SHOTS, "result.txt"), "w")
-from print_preflight import where, checkpanel, notepanel, layerspanel, sizespanel, exportpanel, applypanel, printerpanel, marks, noteform, printer as pr
+from print_preflight import where, checkpanel, notepanel, layerspanel, sizespanel, exportpanel, applypanel, platepanel, printerpanel, marks, noteform, printer as pr
 PROFILE = where.profile()
 EX = os.path.join(os.path.dirname(where.HERE), "example")
 V = App.Vector
@@ -72,7 +72,7 @@ class Window(unittest.TestCase):
 
     def test_all_buttons_are_in_the_toolbar(self):
         self.assertIn("PrintPreflight_Check", Gui.listCommands()); bars = [b for b in Gui.getMainWindow().findChildren(W.QToolBar) if b.windowTitle() == "Print Preflight"]
-        self.assertEqual(len([a for a in bars[0].actions() if not a.isSeparator()]), 6)
+        self.assertEqual(len([a for a in bars[0].actions() if not a.isSeparator()]), 7)
 
     def test_every_panel_shows_its_buttons_name_and_icon(self):
         """so a person sees which button a panel came from. Without an icon of its own, FreeCAD shows its own logo there"""
@@ -95,7 +95,7 @@ class Window(unittest.TestCase):
     # --- each panel leads to the next (the owner, 2026-12-24)
     def now(self):
         """the title of the one form that is open, or None"""
-        got = {w.windowTitle() for w in widgets() if w.isVisible() and w.windowTitle() in ("Printed Sizes", "About Your Part", "Layers", "Print Check", "Add Printing Treatments", "Export for Printing", "Printer Settings")}
+        got = {w.windowTitle() for w in widgets() if w.isVisible() and w.windowTitle() in ("Printed Sizes", "About Your Part", "Layers", "Print Check", "Add Printing Treatments", "Export for Printing", "Make a Plate", "Printer Settings")}
         self.assertLessEqual(len(got), 1, got); return next(iter(got), None)
 
     def nodes(self): return Gui.activeDocument().activeView().getSceneGraph().getNumChildren()
@@ -208,7 +208,7 @@ class Window(unittest.TestCase):
         self.noted(); self.doc.getObject("Params").set("SCREW_2", "47.2"); self.doc.recompute(); self.open("PrintPreflight_Note"); self.press("OK"); self.assertEqual(self.now(), "Print Check"); self.assertIn("to fix", checkpanel.CheckPanel.shown.head.text())
 
     def test_the_toolbar_and_the_menu_have_the_three_you_need_together(self):
-        want = ["Printed Sizes", "", "About Your Part", "Print Check", "Layers", "Export for Printing", "", "Add Printing Treatments"]; words = lambda acts: ["" if a.isSeparator() else a.text().replace("&", "") for a in acts]
+        want = ["Printed Sizes", "", "About Your Part", "Print Check", "Layers", "Export for Printing", "", "Make a Plate", "Add Printing Treatments"]; words = lambda acts: ["" if a.isSeparator() else a.text().replace("&", "") for a in acts]
         bar = next(b for b in Gui.getMainWindow().findChildren(W.QToolBar) if b.windowTitle() == "Print Preflight"); self.assertEqual(words(bar.actions()), want)
         menu = next(a.menu() for a in Gui.getMainWindow().menuBar().actions() if a.text().replace("&", "") == "Print Preflight"); self.assertEqual(words(menu.actions()), want)
 
@@ -359,6 +359,43 @@ class Window(unittest.TestCase):
     def features(self): return [o.Label for o in self.body.Group if o.isDerivedFrom("PartDesign::Feature")]
     def noted(self): shutil.copy(os.path.join(EX, "wall-hook.print.json"), self.note)
     def applying(self): self.open("PrintPreflight_Apply"); return applypanel.ApplyPanel.shown
+
+    def kit(self):
+        """an assembly that links to the hook twice, in two views, and to a small block, which has no About Your Part file yet"""
+        self.noted(); d = App.newDocument("block"); b = d.addObject("PartDesign::Body", "Body"); b.Label = "Block"; x = b.newObject("PartDesign::AdditiveBox", "Box"); x.Length = x.Width = x.Height = 20; d.recompute(); d.saveAs(os.path.join(self.t.name, "block.FCStd")); Gui.getDocument("block").Modified = False
+        k = App.newDocument("kit"); k.saveAs(os.path.join(self.t.name, "kit.FCStd")); self.addCleanup(lambda: [App.closeDocument(n) for n in ("kit", "block") if n in App.listDocuments()])
+        for t in ("In use", "Taken apart"):
+            g = k.addObject("App::DocumentObjectGroup", "Group"); g.Label = t
+            for i, o in enumerate((self.body, b)): l = k.addObject("App::Link", "Link"); l.LinkedObject = o; l.Placement.Base = V(80 * i, 0, 0); g.addObject(l)
+        k.recompute(); k.save(); Gui.getDocument("kit").Modified = False; App.setActiveDocument("kit"); Gui.activeDocument().activeView().viewIsometric(); Gui.SendMsgToActiveView("ViewFit"); spin(); return k
+
+    def rows(self): return {r.key[1]: r for r in platepanel.PlatePanel.shown.rows}
+
+    def test_a_plate_from_an_assembly(self):
+        k = self.kit(); hook = self.body.Label; self.open("PrintPreflight_Plate"); self.assertEqual(self.now(), "Make a Plate"); p = platepanel.PlatePanel.shown; r = self.rows(); self.assertEqual({n: x.n.value() for n, x in r.items()}, {hook: 1, "Block": 1})
+        for x in r.values(): self.assertFalse(x.tick.isEnabled()); self.assertIn("Not exported yet", x.why.text())
+        self.assertFalse(p.go.isEnabled()); self.assertEqual(p.again.text(), "Check and Export 2 Projects"); self.assertLessEqual(p.form.minimumSizeHint().width(), 320); shot("50-plate-nothing-exported")
+        p.again.click(); spin(20); self.assertEqual(App.ActiveDocument.Name, "kit"); self.assertTrue(r[hook].tick.isEnabled() and r[hook].tick.isChecked()); self.assertFalse(r["Block"].tick.isEnabled()); self.assertIn("hook.FCStd: exported.", p.state.what); self.assertTrue(any("block.FCStd" in w for w in p.state.warn)); shot("51-plate-one-ready")
+        noteform.save(os.path.join(self.t.name, "block.print.json"), {"up": [0, 0, 1], "why_up": "a test", "loads": "none: a test", "fits": "none: a test", "top_chamfer": "none"}); p.again.click(); spin(20); self.assertTrue(r["Block"].tick.isChecked(), (p.state.what, r["Block"].state)); self.assertFalse(p.again.isVisible())
+        r["Block"].n.setValue(3); self.assertEqual(p.go.text(), "Make the Plate (4 parts)"); p.go.click(); spin(); self.assertEqual(p.state.warn, ()); self.assertTrue(os.path.isfile(p.plate())); self.assertTrue(p.open.isVisible()); self.assertIn("3 x Block", p.state.text()); shot("52-plate-made")
+        self.press("Close"); self.open("PrintPreflight_Plate"); self.assertEqual({n: x.n.value() for n, x in self.rows().items()}, {hook: 1, "Block": 3}); self.assertEqual(App.ActiveDocument.Name, k.Name)
+
+    def test_an_assembly_opened_from_the_disk_has_no_unsaved_parts(self):
+        """FreeCAD opens the part files with it"""
+        k = self.kit(); path = k.FileName
+        for n in ("kit", "block", self.doc.Name): App.closeDocument(n)
+        App.openDocument(path); spin(); self.assertEqual(len(App.listDocuments()), 3); self.open("PrintPreflight_Plate"); self.assertEqual([r.why.text() for r in platepanel.PlatePanel.shown.rows], ["Not exported yet."] * 2); self.assertEqual(platepanel.PlatePanel.shown.go.text(), "Make the Plate")
+        self.press("Close"); self.doc = App.listDocuments()["hook"]; self.doc.getObject("Params").set("SCREW_2", "36"); self.doc.recompute(); App.setActiveDocument("kit"); self.open("PrintPreflight_Plate"); self.assertIn("aren't saved", " ".join(r.why.text() for r in platepanel.PlatePanel.shown.rows)); self.assertEqual(platepanel.PlatePanel.shown.again.text(), "Check and Export 1 Project"); self.press("Close")
+
+    def test_a_plate_takes_only_what_is_ready_and_ticked(self):
+        k = self.kit(); hook = self.body.Label; self.open("PrintPreflight_Plate"); p = platepanel.PlatePanel.shown; p.again.click(); spin(20); r = self.rows(); r[hook].tick.click(); self.assertFalse(p.go.isEnabled()); r[hook].tick.click(); self.assertTrue(p.go.isEnabled())
+        self.doc.getObject("Params").set("SCREW_2", "36"); self.doc.recompute(); p.look(); self.assertFalse(r[hook].tick.isEnabled()); self.assertIn("aren't saved", r[hook].why.text()); self.doc.save(); Gui.getDocument(self.doc.Name).Modified = False; p.look(); self.assertIn("changed since", r[hook].why.text()); self.assertTrue(p.again.isVisible())
+        self.press("Close")
+
+    def test_a_plate_from_projects_that_are_added_by_hand(self):
+        self.kit(); k = App.newDocument("loose"); self.addCleanup(lambda: App.closeDocument("loose")); told = []; real = __import__("print_preflight.commands", fromlist=["x"]); keep = real.tell; real.tell = told.append; self.addCleanup(setattr, real, "tell", keep)
+        Gui.runCommand("PrintPreflight_Plate"); spin(); self.assertIn("Save your project first", told[0]); self.assertFalse(Gui.Control.activeDialog()); k.saveAs(os.path.join(self.t.name, "loose.FCStd")); self.open("PrintPreflight_Plate"); p = platepanel.PlatePanel.shown; self.assertEqual(p.rows, []); self.assertIn("add the projects yourself", p.what.text())
+        p.take([self.p, os.path.join(self.t.name, "block.FCStd"), self.p]); self.assertEqual(len(p.rows), 2); p.take([os.path.join(self.t.name, "kit.FCStd")]); self.assertIn("There is no part in kit.FCStd", p.state.what); p.take([os.path.join(self.t.name, "no.FCStd")]); self.assertIn("can't be opened", p.state.what); self.press("Close")
 
     def test_apply_puts_the_features_in_the_tree_and_one_undo_takes_them_out(self):
         self.noted(); raw = open(self.p, "rb").read(); before = self.features(); v = self.body.Shape.Volume; p = self.applying(); self.assertIn("aren't in your project yet", p.state.text()); self.assertFalse(p.out.isEnabled()); self.assertLessEqual(p.form.minimumSizeHint().width(), 320); n = self.doc.UndoCount

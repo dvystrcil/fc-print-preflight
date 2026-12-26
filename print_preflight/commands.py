@@ -6,7 +6,7 @@ from PySide import QtWidgets
 from . import where
 
 # the toolbar and the menu. The middle ones are what most parts need; each of them leads to the next
-NAMES = ["PrintPreflight_Sizes", "Separator", "PrintPreflight_Note", "PrintPreflight_Check", "PrintPreflight_Layers", "PrintPreflight_Export", "Separator", "PrintPreflight_Apply"]
+NAMES = ["PrintPreflight_Sizes", "Separator", "PrintPreflight_Note", "PrintPreflight_Check", "PrintPreflight_Layers", "PrintPreflight_Export", "Separator", "PrintPreflight_Plate", "PrintPreflight_Apply"]
 
 
 def tell(text): QtWidgets.QMessageBox.information(Gui.getMainWindow(), "Print Preflight", text)
@@ -84,4 +84,19 @@ class Sizes(_Command):
         return SizesPanel(doc)
 
 
-for _c in (Sizes, Note, Layers, Check, Export, Apply): Gui.addCommand("PrintPreflight_" + _c.__name__, _c())
+class Plate(_Command):
+    needs_part = False                                        # an assembly has links, and often no part of its own
+
+    def GetResources(self): return dict(MenuText="Make a Plate", Pixmap=where.icon("plate"), ToolTip="Puts the parts of an assembly, or of several projects, together in one 3MF for your slicer")
+
+    def Activated(self, *_):
+        doc = App.ActiveDocument
+        if doc.FileName: super().Activated()
+        else: tell("Save your project first. The plate is saved in a folder beside it.")
+
+    def panel(self, doc):
+        from .platepanel import PlatePanel
+        return PlatePanel(doc)
+
+
+for _c in (Sizes, Note, Layers, Check, Export, Plate, Apply): Gui.addCommand("PrintPreflight_" + _c.__name__, _c())
