@@ -39,14 +39,16 @@ class PlatePanel(ToSlicer):
         self.what = label(); v.addWidget(self.what); self.lost = Said(); v.addWidget(self.lost); self.list = W.QVBoxLayout(); v.addLayout(self.list)
         self.again = button("", self.export); self.add = button("Add Project…", self.ask); self.go = button("", self.run); self.state = Said(); v.addWidget(self.state); self.slicer_buttons(v, button)
         self.folder = button("Open the Folder", lambda: QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(plate.folder(doc.FileName)))); v.addStretch()
-        old = plate.saved(doc.FileName); self.found, lost = kit.parts(doc)
+        self.made = None; old = plate.saved(doc.FileName); self.found, lost = kit.parts(doc)
         for key, n in self.found.items(): self.row(key, old.get(key, n), not old or key in old)
         for key, n in old.items():
             if key not in self.found: self.row(key, n, True)
         self.what.setText("Make a Plate puts the parts of this assembly together in one 3MF for your slicer. The numbers come from the assembly: change them if you need more." if self.found else
                           "Make a Plate puts parts from several projects together in one 3MF for your slicer. This project has no links to parts, so add the projects yourself.")
         if lost: words = "The part file isn't found for: " + ", ".join(lost) + ". Keep the part files where the assembly looks for them, then open it again."; self.lost.say(words, words)
-        self.lost.setVisible(bool(lost)); self.look()
+        self.lost.setVisible(bool(lost))
+        if not Gui.getDocument(doc.Name).Modified and plate.current(doc.FileName, where.chain().rc.load(where.profile())): self.made = {(p, n, k) for (p, n), k in old.items()}
+        self.look()
 
     def row(self, key, n=1, want=True): r = Row(key, n, want, self.words); self.rows.append(r); self.list.addWidget(r); return r
 
@@ -59,6 +61,7 @@ class PlatePanel(ToSlicer):
         some = [r for r in self.rows if r.tick.isChecked()]; todo = self.todo(); k = sum(r.n.value() for r in some); mod = Gui.getDocument(self.doc.Name).Modified
         self.go.setText(("Save the Project and Make the Plate" if mod else "Make the Plate") + (f" ({k} part{'s' * (k != 1)})" if k else "")); self.go.setEnabled(bool(some))
         self.again.setText(f"Check and Export {len(todo)} Project{'s' * (len(todo) != 1)}"); self.again.setVisible(bool(todo)); self.folder.setEnabled(os.path.isdir(plate.folder(self.doc.FileName)))
+        self.open.setVisible(bool(some) and {(*r.key, r.n.value()) for r in some} == self.made); self.offer()      # only for what is in the 3MF
 
     def todo(self): return sorted({r.key[0] for r in self.rows if r.state.export})
 
@@ -93,13 +96,12 @@ class PlatePanel(ToSlicer):
         self.state.say("\n".join(good + bad + (["", "Open that project and click Print Check to see what to do."] if bad else [])), *bad); self.look()
 
     def run(self):
-        self.open.hide(); self.other.hide(); self.sent.say(""); rows = [(*r.key, r.n.value()) for r in self.rows if r.tick.isChecked()]
+        self.made = None; self.sent.say(""); rows = [(*r.key, r.n.value()) for r in self.rows if r.tick.isChecked()]
         try:
             if Gui.getDocument(self.doc.Name).Modified: self.doc.save(); Gui.getDocument(self.doc.Name).Modified = False
             path = plate.write(self.doc.FileName, rows, where.chain().rc.load(where.profile()))
         except (plate.NotReady, OSError, ValueError) as e: bad = str(e); self.state.say(bad, *bad.split("\n")); self.look(); return
-        self.look(); self.state.say("On the plate:\n" + "\n".join(f"{k} x {n}" for _, n, k in rows) + f"\n\nSaved as {os.path.basename(path)} in the folder {os.path.basename(plate.folder(self.doc.FileName))}.\n\nClick Open in My Slicer, or open the 3MF yourself.")
-        self.open.setVisible(True); self.offer()
+        self.made = set(rows); self.look(); self.state.say("On the plate:\n" + "\n".join(f"{k} x {n}" for _, n, k in rows) + f"\n\nSaved as {os.path.basename(path)} in the folder {os.path.basename(plate.folder(self.doc.FileName))}.\n\nClick Open in My Slicer, or open the 3MF yourself.")
 
     def plate(self): return os.path.join(plate.folder(self.doc.FileName), os.path.splitext(os.path.basename(self.doc.FileName))[0] + ".3mf")
     def reject(self): Gui.Control.closeDialog(); return True

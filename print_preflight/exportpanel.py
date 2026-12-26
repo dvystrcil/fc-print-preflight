@@ -8,7 +8,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtCore, QtGui, QtWidgets as W
 
-from . import noteform as nf, slicer, where
+from . import noteform as nf, plate, slicer, where
 from .checkpanel import Said, all_notes, label, open_note
 
 
@@ -41,14 +41,14 @@ def keep(src, dst):
 class ToSlicer:
     """the buttons that open plate(), a 3MF, in the person's slicer"""
     def slicer_buttons(self, v, button):
-        self.open = button("Open in My Slicer", self.send); self.open.hide(); self.other = button("Choose Another Slicer…", self.choose); self.other.hide(); self.sent = Said(); v.addWidget(self.sent)
+        self.open = button("Open in My Slicer", self.send); self.open.hide(); self.other = button("Choose Another Slicer…", self.choose); self.other.hide(); self.which = label(); v.addWidget(self.which); self.sent = Said(); v.addWidget(self.sent); self.offer()
 
-    def offer(self): p = where.slicer(); self.other.setVisible(bool(p) and self.open.isVisibleTo(self.form)); self.open.setToolTip(p or "The first time, you choose your slicer's program file")
+    def offer(self): p = where.slicer(); self.which.setText(f"Your slicer: {os.path.basename(p)}"); self.which.setToolTip(p); self.which.setVisible(bool(p)); self.other.setVisible(bool(p) and self.open.isVisibleTo(self.form)); self.open.setToolTip(p or "The first time, you choose your slicer's program file")
 
     def choose(self):
         """ask for the slicer's program file. True: there is one now"""
         p, _ = W.QFileDialog.getOpenFileName(self.form, "Choose Your Slicer's Program File", os.path.dirname(where.slicer()) or slicer.look_in())
-        if p: where.set_slicer(p); self.sent.say(f"Your slicer is {os.path.basename(p)}."); self.offer()
+        if p: where.set_slicer(p); self.sent.say(""); self.offer()
         return bool(p)
 
     def send(self):
@@ -70,7 +70,7 @@ class ExportPanel(ToSlicer):
         self.go = button("", self.run); self.state = Said(); v.addWidget(self.state); self.anyway = button("Save the Files Anyway", self.write); self.anyway.hide()
         self.note = button("Open the About Your Part Panel", lambda: open_note(doc, self.part, ExportPanel)); self.note.hide(); self.part = None
         self.slicer_buttons(v, button)
-        self.folder = button("Open the Folder", lambda: QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(folder(doc)))); self.printer = text(); v.addStretch(); self.look()
+        self.folder = button("Open the Folder", lambda: QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(folder(doc)))); self.printer = text(); v.addStretch(); self.look(); self.open.setVisible(self.fresh()); self.offer()
 
     def look(self):
         self.what.setText(nf.export_words(all_notes(self.doc)))
@@ -103,6 +103,11 @@ class ExportPanel(ToSlicer):
         self.state.say("\n".join(f"{nf.headline(r)}\n{size(r)}\n{nf.top_words(r)}" + (f"\n\n{nf.support_words(r)}" if nf.support_words(r) else "") + "".join("\n" + nf.finding(f, False) for f in r["warns"] if f["rule"] == "treatment") for r in self.receipts) + f"\n\nSaved in the folder {os.path.basename(folder(self.doc))}:\n" + "\n".join(names) +
                            ("\n\nThis export has findings that need a fix, so its receipt says FAILED." if bad else "\n\nClick Open in My Slicer, or open the 3MF or the STL yourself. The part is already the right way up."), *self.refused()); self.look()
         self.open.setVisible(os.path.isfile(self.plate())); self.offer()
+
+    def fresh(self):
+        """the 3MF in the folder is what a new export would give"""
+        if Gui.getDocument(self.doc.Name).Modified or not os.path.isfile(self.plate()): return False
+        p = where.chain().rc.load(where.profile()); return all(plate.state(self.doc.FileName, o.Label, p).ready for o, _ in where.chain().parts(self.doc))
 
     def plate(self): return os.path.join(folder(self.doc), os.path.splitext(os.path.basename(self.doc.FileName))[0] + ".3mf")
 

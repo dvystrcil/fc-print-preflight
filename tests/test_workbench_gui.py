@@ -371,6 +371,14 @@ class Window(unittest.TestCase):
 
     def rows(self): return {r.key[1]: r for r in platepanel.PlatePanel.shown.rows}
 
+    def test_the_panel_names_the_slicer_and_opens_the_last_export_at_once(self):
+        """the owner, 2026-12-25: "it does not remember the choice". It did, but nothing said so, and the button was gone until the next export"""
+        self.addCleanup(where.set_slicer, ""); where.set_slicer(""); self.noted(); self.open("PrintPreflight_Export"); find = lambda t: [x for x in widgets() if isinstance(x, (W.QLabel, W.QPushButton)) and x.isVisible() and x.text().replace("&", "").startswith(t)]
+        self.assertEqual(find("Your slicer:") + find("Open in My Slicer"), []); self.press("Create the Files"); self.assertEqual(find("Your slicer:"), []); fake = os.path.join(self.t.name, "my-slicer"); open(fake, "w").write("#!/bin/sh\n"); os.chmod(fake, 0o755)
+        where.set_slicer(fake); self.press("Close"); self.open("PrintPreflight_Export"); self.assertEqual([l.text() for l in find("Your slicer:")], ["Your slicer: my-slicer"]); self.assertEqual(len(find("Open in My Slicer")), 1); shot("45-export-knows-the-slicer"); self.press("Open in My Slicer"); self.assertEqual(len(find("my-slicer is starting with hook.3mf")), 1); self.press("Close")
+        self.doc.getObject("Params").set("SCREW_2", "36"); self.doc.recompute(); self.open("PrintPreflight_Export"); self.assertEqual(find("Open in My Slicer"), [], "the 3MF is older than the drawing"); self.assertEqual(len(find("Your slicer:")), 1); self.press("Close"); self.doc.save(); Gui.getDocument(self.doc.Name).Modified = False
+        self.open("PrintPreflight_Export"); self.assertEqual(find("Open in My Slicer"), []); self.press("Close")
+
     def test_a_plate_from_an_assembly(self):
         k = self.kit(); hook = self.body.Label; self.open("PrintPreflight_Plate"); self.assertEqual(self.now(), "Make a Plate"); p = platepanel.PlatePanel.shown; r = self.rows(); self.assertEqual({n: x.n.value() for n, x in r.items()}, {hook: 1, "Block": 1})
         for x in r.values(): self.assertFalse(x.tick.isEnabled()); self.assertIn("Not exported yet", x.why.text())
@@ -378,7 +386,8 @@ class Window(unittest.TestCase):
         p.again.click(); spin(20); self.assertEqual(App.ActiveDocument.Name, "kit"); self.assertTrue(r[hook].tick.isEnabled() and r[hook].tick.isChecked()); self.assertFalse(r["Block"].tick.isEnabled()); self.assertIn("hook.FCStd: exported.", p.state.what); self.assertTrue(any("block.FCStd" in w for w in p.state.warn)); shot("51-plate-one-ready")
         noteform.save(os.path.join(self.t.name, "block.print.json"), {"up": [0, 0, 1], "why_up": "a test", "loads": "none: a test", "fits": "none: a test", "top_chamfer": "none"}); p.again.click(); spin(20); self.assertTrue(r["Block"].tick.isChecked(), (p.state.what, r["Block"].state)); self.assertFalse(p.again.isVisible())
         r["Block"].n.setValue(3); self.assertEqual(p.go.text(), "Make the Plate (4 parts)"); p.go.click(); spin(); self.assertEqual(p.state.warn, ()); self.assertTrue(os.path.isfile(p.plate())); self.assertTrue(p.open.isVisible()); self.assertIn("3 x Block", p.state.text()); shot("52-plate-made")
-        self.press("Close"); self.open("PrintPreflight_Plate"); self.assertEqual({n: x.n.value() for n, x in self.rows().items()}, {hook: 1, "Block": 3}); self.assertEqual(App.ActiveDocument.Name, k.Name)
+        self.press("Close"); self.open("PrintPreflight_Plate"); self.assertEqual({n: x.n.value() for n, x in self.rows().items()}, {hook: 1, "Block": 3}); self.assertEqual(App.ActiveDocument.Name, k.Name); p = platepanel.PlatePanel.shown; self.assertTrue(p.open.isVisible(), "the last plate still counts")
+        self.rows()["Block"].n.setValue(2); self.assertFalse(p.open.isVisible(), "the list isn't what is in the 3MF any more"); self.rows()["Block"].n.setValue(3); self.assertTrue(p.open.isVisible())
 
     def test_an_assembly_opened_from_the_disk_has_no_unsaved_parts(self):
         """FreeCAD opens the part files with it"""
