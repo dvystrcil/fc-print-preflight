@@ -13,6 +13,7 @@ Print shops call the check before printing the *preflight*. This is that check f
 | **Print Check** | Finds places on your part that may not print well, by [the print rules](https://github.com/dvystrcil/vt350/blob/main/platform/freecad/PRINT-RULES.md). Each finding is marked on the model |
 | **Layers** | Cuts the model open at any layer, and draws the printed lines. Lines that will print in mid-air are red |
 | **Export for Printing** | Makes the files for your slicer: a 3MF, the STL, the STEP and a receipt. It adds pointed reliefs, slopes and chamfers that help the part print, checks the part first, and can open it in your slicer |
+| **Make a Plate** | Puts the parts of an assembly, or of several projects, together in one 3MF for your slicer |
 | **Add Printing Treatments** | Adds printing treatments to your project: pointed reliefs, slopes and chamfers, as ordinary Part Design features. Use it when you share the project itself |
 
 ![Print Check in the dark and the light theme: a wall that is too thin beside a screw hole, marked in red on the model](docs/check.png)
@@ -134,6 +135,22 @@ then nothing checks whether a part is too high.
 - The chamfers and pointed reliefs follow from the layer height. Every other size is in the file it saves, for whoever wants to change it.
 - To change the numbers later, click **Print Check**, then **Printer Settings**.
 - **Use a Settings File…** takes a file somebody gave you. If you change its settings, you get your own copy.
+
+### Several parts on one plate
+
+Keep each part in a project of its own, and link the parts into an assembly (`App::Link`). The assembly then knows which parts it needs, and how many.
+
+1. Open and save the assembly.
+2. Click **Make a Plate**. It lists every part the assembly links to.
+3. If a part isn't exported yet, or changed since, click **Check and Export**. A part with something to fix stays grey, and the panel says why.
+4. Tick the parts you want, and set how many of each.
+5. Click **Make the Plate**, then **Open in My Slicer**.
+
+- The plate goes to `<assembly>-plate` beside the assembly: the 3MF, the receipt of each part, and a list of what is on it. Next time, the panel starts from that list.
+- An assembly that shows itself twice, put together and taken apart, still counts each part once.
+- A shape that was copied into the assembly, not linked, isn't found. Click **Add Project** and choose its project. That also works without an assembly.
+- If the parts don't fit on your bed side by side, the panel says so. Then make two plates.
+- One slicer setting counts for the whole plate: when one part needs the slicer's supports, OrcaSlicer turns them on for all of them.
 
 ## Without the window
 
