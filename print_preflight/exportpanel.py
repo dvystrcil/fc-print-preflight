@@ -1,4 +1,4 @@
-"""The Export for Printing panel: the whole chain on the saved project. The STL, the STEP and the receipt go to <project>-print/ beside
+"""The Export for Printing panel: the whole chain on the saved project. The 3MF, the STL, the STEP and the receipt go to <project>-print/ beside
 it, the same as partchain.sh writes. A part that breaks a rule gets no files unless the person asks for them."""
 import os
 import shutil
@@ -8,7 +8,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtCore, QtGui, QtWidgets as W
 
-from . import noteform as nf, where
+from . import noteform as nf, slicer, where
 from .checkpanel import Said, all_notes, label, notes, open_note
 
 
@@ -42,6 +42,7 @@ class ExportPanel:
         self.what = text()
         self.go = button("", self.run); self.state = Said(); v.addWidget(self.state); self.anyway = button("Save the Files Anyway", self.write); self.anyway.hide()
         self.note = button("Open the About Your Part Panel", lambda: open_note(doc, self.part, ExportPanel)); self.note.hide(); self.part = None
+        self.open = button("Open in My Slicer", self.send); self.open.hide(); self.other = button("Choose Another Slicer…", self.choose); self.other.hide(); self.sent = Said(); v.addWidget(self.sent)
         self.folder = button("Open the Folder", lambda: QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(folder(doc)))); self.printer = text(); v.addStretch(); self.look()
 
     def look(self):
@@ -50,7 +51,7 @@ class ExportPanel:
         self.go.setText("Save the Project and Create the Files" if Gui.getDocument(self.doc.Name).Modified else "Create the Files")
 
     def run(self):
-        self.drop(); self.anyway.hide(); self.note.hide(); self.receipts = []; W.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
+        self.drop(); self.anyway.hide(); self.note.hide(); self.open.hide(); self.other.hide(); self.sent.say(""); self.receipts = []; W.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
         try:
             if Gui.getDocument(self.doc.Name).Modified: self.doc.save(); Gui.getDocument(self.doc.Name).Modified = False
             self.tmp = tempfile.TemporaryDirectory(prefix="print-preflight-"); self.receipts, self.made = make(self.doc, where.profile(), self.tmp.name)
@@ -73,7 +74,25 @@ class ExportPanel:
         except OSError as e: bad = f"The files can't be saved: {e}"; self.state.say(bad, *bad.split("\n")); return
         self.anyway.hide(); self.note.hide(); self.drop(); size = lambda r: "The printed part measures {:.1f} x {:.1f} x {:.1f} mm.".format(*r["measured"]["size"]) if r.get("measured") else ""
         self.state.say("\n".join(f"{nf.headline(r)}\n{size(r)}\n{nf.top_words(r)}" + (f"\n\n{nf.support_words(r)}" if nf.support_words(r) else "") + "".join("\n" + nf.finding(f, False) for f in r["warns"] if f["rule"] == "treatment") for r in self.receipts) + f"\n\nSaved in the folder {os.path.basename(folder(self.doc))}:\n" + "\n".join(names) +
-                           ("\n\nThis export has findings that need a fix, so its receipt says FAILED." if bad else "\n\nOpen the STL in your slicer. It is already the right way up."), *self.refused()); self.look()
+                           ("\n\nThis export has findings that need a fix, so its receipt says FAILED." if bad else "\n\nClick Open in My Slicer, or open the 3MF or the STL yourself. The part is already the right way up."), *self.refused()); self.look()
+        self.open.setVisible(os.path.isfile(self.plate())); self.offer()
+
+    def plate(self): return os.path.join(folder(self.doc), os.path.splitext(os.path.basename(self.doc.FileName))[0] + ".3mf")
+
+    def offer(self): p = where.slicer(); self.other.setVisible(bool(p) and self.open.isVisibleTo(self.form)); self.open.setToolTip(p or "The first time, you choose your slicer's program file")
+
+    def choose(self):
+        """ask for the slicer's program file. True: there is one now"""
+        p, _ = W.QFileDialog.getOpenFileName(self.form, "Choose Your Slicer's Program File", os.path.dirname(where.slicer()) or slicer.look_in())
+        if p: where.set_slicer(p); self.sent.say(f"Your slicer is {os.path.basename(p)}."); self.offer()
+        return bool(p)
+
+    def send(self):
+        """the slicer starts beside FreeCAD, and the person slices and prints there"""
+        if not where.slicer() and not self.choose(): return
+        p = where.slicer(); bad = slicer.start(p, self.plate()) if os.path.isfile(self.plate()) else "The 3MF isn't in the folder any more. Create the files again."
+        if bad: self.sent.say(bad, bad)
+        else: self.sent.say(f"{os.path.basename(p)} is starting with {os.path.basename(self.plate())}. This can take a few seconds. Check the printer and the filament there before you slice.")
 
     def drop(self):
         if self.tmp: self.tmp.cleanup(); self.tmp = None

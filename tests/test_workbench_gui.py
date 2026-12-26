@@ -644,10 +644,25 @@ class Window(unittest.TestCase):
     def export(self):
         p = exportpanel.ExportPanel(self.doc); Gui.Control.showDialog(p); spin(5); return p
 
+    def test_open_in_my_slicer(self):
+        """the first click asks for the program, the next ones don't; the slicer gets the 3MF"""
+        shutil.copy(os.path.join(EX, "wall-hook.print.json"), self.note); had = where.slicer(); self.addCleanup(where.set_slicer, had); where.set_slicer(""); got = os.path.join(self.t.name, "got"); fake = os.path.join(self.t.name, "my-slicer")
+        with open(fake, "w") as f: f.write(f'#!/bin/sh\nprintf "%s|%s" "$1" "$PYTHONHOME" >"{got}.new"; mv "{got}.new" "{got}"\n')
+        os.chmod(fake, 0o755); asked = []; ask = W.QFileDialog.getOpenFileName; self.addCleanup(setattr, W.QFileDialog, "getOpenFileName", ask); answer = [""]
+        W.QFileDialog.getOpenFileName = lambda *a, **k: (asked.append(a[1]), (answer[0], ""))[1]
+        p = self.export(); self.assertFalse(p.open.isVisible()); p.go.click(); spin(); self.assertTrue(p.open.isVisible(), p.state.text()); self.assertFalse(p.other.isVisible())
+        p.open.click(); spin(5); self.assertEqual(len(asked), 1); self.assertEqual(where.slicer(), ""); self.assertFalse(os.path.exists(got))      # cancelled: nothing starts
+        answer[0] = fake; p.open.click(); spin(60); self.assertEqual(len(asked), 2); plate = os.path.join(self.t.name, "hook-print", "hook.3mf")
+        with open(got) as f: self.assertEqual(f.read(), plate + "|")
+        self.assertIn("my-slicer is starting with hook.3mf", p.sent.text()); self.assertTrue(p.other.isVisible()); self.assertLessEqual(p.form.minimumSizeHint().width(), 320); shot("41-open-in-my-slicer")
+        os.remove(got); p.open.click(); spin(60); self.assertEqual(len(asked), 2); self.assertTrue(os.path.exists(got))
+        os.remove(fake); p.open.click(); spin(5); self.assertIn("my-slicer isn't there any more", self.red(p.sent)[0][0]); p.other.click(); self.assertEqual(len(asked), 3)
+        os.remove(plate); p.open.click(); spin(5); self.assertIn("Create the files again", p.sent.text()); p.reject()
+
     def test_export_writes_the_same_receipt_as_the_example(self):
         """the files go to WB_SHOTS/export too, to compare byte for byte with what partchain.sh writes"""
         shutil.copy(os.path.join(EX, "wall-hook.print.json"), self.note); out = os.path.join(self.t.name, "hook-print"); sha = lambda p: hashlib.sha256(open(p, "rb").read()).hexdigest(); before = sha(self.p)
-        p = self.export(); self.assertFalse(os.path.exists(out)); p.go.click(); spin(); self.assertEqual(sorted(os.listdir(out)), ["hook.receipt.json", "hook.step", "hook.stl"], p.state.text()); rc = where.chain().rc; got = rc.load(os.path.join(out, "hook.receipt.json"))
+        p = self.export(); self.assertFalse(os.path.exists(out)); p.go.click(); spin(); self.assertEqual(sorted(os.listdir(out)), ["hook.3mf", "hook.receipt.json", "hook.step", "hook.stl"], p.state.text()); rc = where.chain().rc; got = rc.load(os.path.join(out, "hook.receipt.json"))
         self.assertEqual(rc.differences(rc.load(os.path.join(EX, "wall-hook.receipt.json")), got), []); self.assertEqual((got["project_sha256"], got["stl_sha256"], sha(self.p)), (before, sha(os.path.join(out, "hook.stl")), before)); self.assertEqual(App.ActiveDocument, self.doc)
         self.assertTrue(p.folder.isEnabled()); self.assertLessEqual(p.form.minimumSizeHint().width(), 320); shot("9-export"); shutil.copytree(out, os.path.join(SHOTS, "export")); p.reject()
 

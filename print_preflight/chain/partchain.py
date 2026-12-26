@@ -8,7 +8,7 @@
 #               that carries them as features (treatment.py) gives the same part: they are worked out afresh, unless a
 #               person switched one off, changed or moved it. Then the project is right, and the receipt says so
 #   4 check     printcheck.py, how the printer will lay it down (layers.py), and pieces that start in mid-air (floating.py)
-#   5 write     <part>.step, <part>.stl turned so it lies as printed, and <part>.receipt.json (receipt.py)
+#   5 write     <part>.step, <part>.stl turned so it lies as printed, and <part>.receipt.json (receipt.py); then <project>.3mf, every part on the bed (threemf.py)
 #
 #   from print_preflight.chain import partchain as ch
 #   receipts = ch.run("bracket.FCStd", notes, profile, "out")      # notes(label, only) -> the note, or None
@@ -19,7 +19,7 @@
 # Never saves the project. A part with failures still gets its STEP, STL and receipt, to look at, unless it can't be built.
 import FreeCAD, Part, hashlib, json, os
 
-from . import floating, layers, meshcheck, orient, prepare as pr, printcheck as pk, printnote as pn, receipt as rc, treatment as tr
+from . import floating, layers, meshcheck, orient, prepare as pr, printcheck as pk, printnote as pn, receipt as rc, threemf, treatment as tr
 
 V = FreeCAD.Vector
 prepare, rebuild = pr.prepare, tr.rebuild
@@ -115,7 +115,7 @@ def one(o, history, label, note, profile, out, name, own=None):
 def run(path, notes, profile, out):
     """[receipt], one per part, each also written to out/<name>.receipt.json"""
     stem = os.path.splitext(os.path.basename(path))[0]; src = dict(project=os.path.basename(path), project_sha256=_sha(path))
-    doc = FreeCAD.openDocument(path, True); got = []
+    doc = FreeCAD.openDocument(path, True); got, made = [], []
     try:
         ps = parts(doc); own, bad = tr.settle(doc, [o for o, _ in ps], lambda o: notes(o.Label, len(ps) == 1), profile)
         if bad or not ps:
@@ -126,6 +126,8 @@ def run(path, notes, profile, out):
             r = json.loads(json.dumps(dict(src, **one(o, h, o.Label, notes(o.Label, len(ps) == 1), profile, out, name, own.get(o.Name))))); got.append(r)
             os.makedirs(out, exist_ok=True)
             with open(os.path.join(out, name + ".receipt.json"), "w") as f: json.dump(r, f, indent=1); f.write("\n")
+            if "stl_sha256" in r: made.append((o.Label, os.path.join(out, name + ".stl"), r))
+        if made: threemf.write(os.path.join(out, stem + ".3mf"), stem, [(n, p) for n, p, _ in made], profile.get("bed_mm"), threemf.settings([r for _, _, r in made]))
     finally: FreeCAD.closeDocument(doc.Name)
     return got
 

@@ -44,6 +44,14 @@ def profile():
 def set_profile(path): _prefs().SetString("Profile", path)
 
 
+def slicer():
+    """the slicer's program file, "" when nobody chose one yet"""
+    return _prefs().GetString("Slicer", "")
+
+
+def set_slicer(path): _prefs().SetString("Slicer", path)
+
+
 def _own():
     import FreeCAD
     return os.path.join(FreeCAD.getUserAppDataDir(), "PrintPreflight")

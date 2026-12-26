@@ -39,6 +39,16 @@ class Chain(unittest.TestCase):
         m = Mesh.Mesh(self.at("out/b.stl")); self.assertTrue(m.isSolid()); self.assertAlmostEqual(m.BoundBox.ZMin, 0, 3)
         self.assertTrue(os.path.isfile(self.at("out/b.step"))); self.assertEqual(rc.load(self.at("out/b.receipt.json")), r)
 
+    def plate(self, name="b"):
+        """the names in the 3MF, and its settings"""
+        import re, zipfile
+        with zipfile.ZipFile(self.at(f"out/{name}.3mf")) as z: t = z.read("3D/3dmodel.model").decode()
+        return re.findall('<object id="[0-9]+" type="model" name="([^"]*)"', t), re.search('orca_published_config">([^<]*)<', t)[1]
+
+    def test_the_slicer_gets_every_part_on_one_plate(self):
+        self.go(bracket(self.at("b.FCStd"))); self.assertEqual(self.plate(), (["Bracket"], "layer_height = 0.2\n"))
+        self.go(bracket(self.at("b.FCStd"), second=True)); self.assertEqual(self.plate()[0], ["Bracket", "Other"])
+
     def test_the_top_edges_can_have_the_beds_size(self):
         p = bracket(self.at("b.FCStd")); a, = self.go(p); self.assertEqual(a["prepared"]["top_chamfer"], dict(choice="none", size=0.0, smaller=0)); self.assertEqual(a["prepared"]["top_chamfers"], 0); self.assertNotIn("top chamfers (", "\n".join(ch.report([a]))); b, = self.go(p, lambda l, o: dict(NOTE, top_chamfer="bed")); self.assertEqual(b["result"], "OK", self.text(b))
         self.assertEqual(b["prepared"]["top_chamfer"], dict(choice="bed", size=0.5, smaller=0)); self.assertGreater(b["prepared"]["top_chamfers"], 0); self.assertLess(b["measured"]["volume"], a["measured"]["volume"])
@@ -116,7 +126,7 @@ class Chain(unittest.TestCase):
 
     def test_the_slicers_support_makes_what_hangs_a_warning_and_nothing_else(self):
         s = Part.makeBox(10, 10, 30).fuse(Part.makeBox(10, 10, 5, V(10, 0, 15))).fuse(Part.makeBox(4, 10, 8, V(16, 0, 8))).removeSplitter(); p = self.solid("a.FCStd", s); mine = lambda l, o: dict(NOTE, support="slicer")
-        a, = self.go(p); b, = self.go(p, mine); air = lambda r, k: [f for f in r[k] if f["rule"] == "air"]; rest = lambda r: [f for k in ("fails", "warns") for f in r[k] if f["rule"] != "air"]
+        a, = self.go(p); self.assertNotIn("enable_support", self.plate("a")[1]); b, = self.go(p, mine); self.assertIn("enable_support = 1\n", self.plate("a")[1]); air = lambda r, k: [f for f in r[k] if f["rule"] == "air"]; rest = lambda r: [f for k in ("fails", "warns") for f in r[k] if f["rule"] != "air"]
         self.assertEqual((a["result"], b["result"]), ("FAILED", "OK"), self.text(b)); self.assertTrue(air(a, "fails")); self.assertFalse(air(b, "fails")); self.assertEqual(rest(a), rest(b))
         self.assertEqual(sorted(f["at"] for k in ("fails", "warns") for f in air(a, k)), sorted(f["at"] for f in air(b, "warns"))); self.assertTrue(all("your slicer" in f["say"] and "build" not in f["text"] for f in air(b, "warns")))
         self.assertEqual({k: a[k] for k in ("stl_sha256", "prepared", "measured")}, {k: b[k] for k in ("stl_sha256", "prepared", "measured")})          # the same part
