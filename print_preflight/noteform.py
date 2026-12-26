@@ -227,7 +227,7 @@ def support_words(r):
     """what the export says when the slicer must do something; "" when nothing hangs"""
     if support(r) != "slicer": return ""
     n = len(hanging(r)); return (f"Turn on supports in your slicer. Print Check has {n} finding{'s' if n > 1 else ''} that show{'' if n > 1 else 's'} where they're needed. "
-                                 "Review the slicer's preview too, because it may also fill holes that don't need support.")
+                                 "The 3MF turns them on by itself in OrcaSlicer 2.5 or newer. Review the slicer's preview too, because it may also fill holes that don't need support.")
 
 
 def top_choices(profile):
@@ -261,7 +261,7 @@ def cuts(notes):
 
 def export_words(notes):
     """the panels' first words, for the parts' notes"""
-    return (f"Export for Printing creates the files for your slicer. It adds {cuts(notes)} to a copy of your part, checks the result, then saves an STL, a STEP file and a receipt. Your sketches don't change.")
+    return (f"Export for Printing creates the files for your slicer. It adds {cuts(notes)} to a copy of your part, checks the result, then saves a 3MF, an STL, a STEP file and a receipt. Your sketches don't change.")
 
 
 def apply_words(notes):

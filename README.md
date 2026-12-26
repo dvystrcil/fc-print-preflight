@@ -12,7 +12,7 @@ Print shops call the check before printing the *preflight*. This is that check f
 | **About Your Part** | Asks how your part will be printed and used. It suggests a print position and draws the layers on the model, and you decide. Then you write down the loads and the fits |
 | **Print Check** | Finds places on your part that may not print well, by [the print rules](https://github.com/dvystrcil/vt350/blob/main/platform/freecad/PRINT-RULES.md). Each finding is marked on the model |
 | **Layers** | Cuts the model open at any layer, and draws the printed lines. Lines that will print in mid-air are red |
-| **Export for Printing** | Makes the files for your slicer: the STL, the STEP and a receipt. It adds pointed reliefs, slopes and chamfers that help the part print, and checks the part first |
+| **Export for Printing** | Makes the files for your slicer: a 3MF, the STL, the STEP and a receipt. It adds pointed reliefs, slopes and chamfers that help the part print, checks the part first, and can open it in your slicer |
 | **Add Printing Treatments** | Adds printing treatments to your project: pointed reliefs, slopes and chamfers, as ordinary Part Design features. Use it when you share the project itself |
 
 ![Print Check in the dark and the light theme: a wall that is too thin beside a screw hole, marked in red on the model](docs/check.png)
@@ -55,7 +55,8 @@ from a package manager, Flatpak or Snap.
 8. If a finding prints in mid-air, click **Show in Layers** to see its layer. Close **Layers** to come back.
 9. Repair the sketches, and click **Check Again**.
 10. When nothing is left to fix, click **Export for Printing**, then **Create the Files**. They go to `<project>-print` beside your project.
-11. Slice the STL as it lies, and look at the preview.
+11. Click **Open in My Slicer**. The first time, choose your slicer's program file. FreeCAD remembers it.
+12. Check the printer and the filament in your slicer. Slice the part as it lies, and look at the preview.
 
 You can also open every panel by itself, from the toolbar. In **Layers**, move the slider to go through the part, or click
 **Next Layer With a Line in Mid-Air**.
@@ -108,6 +109,15 @@ stay as it is, choose *Use my slicer's supports*. Then a place that starts in mi
 **Export for Printing** reminds you to turn on supports in your slicer. If nothing hangs, there is no question, and the choice does nothing.
 
 ![The question in Print Check](docs/support.png)
+
+**Open in My Slicer** starts your slicer with `<project>.3mf`. Every part of the project is in it, on your bed and the right way up.
+
+- **OrcaSlicer 2.5 or newer** keeps the printer, filament and presets you chose there. It takes over the layer height the part was checked with. If
+  you chose *Use my slicer's supports* and something hangs, it also turns supports on, for every part in the file.
+- **Another slicer** should load the shapes alone. Set the layer height, and supports if you need them, yourself. This wasn't tried.
+- The program file is what you would double-click to start the slicer, for example an AppImage. For a Flatpak it is in
+  `/var/lib/flatpak/exports/bin`, or in `~/.local/share/flatpak/exports/bin`. On macOS it is the app itself.
+- To use another slicer later, click **Choose Another Slicer…**.
 
 **How it suggests a direction:** no load may pull the layers apart, and then the fewest overhangs win
 ([rule 1](https://github.com/dvystrcil/vt350/blob/main/platform/freecad/PRINT-RULES.md)). Until you add the loads, it judges the shape alone: it leaves out the directions
