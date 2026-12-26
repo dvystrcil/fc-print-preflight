@@ -69,11 +69,18 @@ class Plate(Case):
             self.assertEqual(round(z, 6), 0)
             for _, u, v, _ in got[:i]: self.assertTrue(x[0] >= u[1] + 4 or u[0] >= x[1] + 4 or y[0] >= v[1] + 4 or v[0] >= y[1] + 4, got)
 
+    def test_it_is_known_whether_the_last_plate_still_counts(self):
+        a, k = self.part("a"), self.at("kit.FCStd"); now = lambda: plate.current(k, PROFILE); self.assertFalse(now()); self.make((a, "Part", 1)); self.assertTrue(now())
+        with open(k, "a") as f: f.write("moved a part")
+        self.assertFalse(now()); self.make((a, "Part", 1)); self.assertTrue(now()); open(a, "a").write("more"); self.assertFalse(now()); self.part("a"); self.assertFalse(now(), "exported again: the plate has the old one"); self.make((a, "Part", 1)); self.assertTrue(now())
+        with open(self.at("kit-plate", "kit.3mf"), "ab") as f: f.write(b"x")
+        self.assertFalse(now())
+
     def test_the_receipts_and_the_list_are_kept_with_it(self):
         a, b = self.part("anvil", "Anvil"), self.part("plug", "Plug"); self.make((a, "Anvil", 2), (b, "Plug", 1)); d = self.at("kit-plate")
         self.assertEqual(sorted(os.listdir(d)), ["anvil.receipt.json", "kit.3mf", "kit.plate.json", "plug.receipt.json"])
         r = rc.load(os.path.join(d, "kit.plate.json")); self.assertEqual((r["project"], r["project_sha256"], r["plate_sha256"]), ("kit.FCStd", sha(self.at("kit.FCStd")), sha(os.path.join(d, "kit.3mf"))))
-        self.assertEqual(r["parts"], [dict(project="anvil.FCStd", project_sha256=sha(a), part="Anvil", count=2), dict(project="plug.FCStd", project_sha256=sha(b), part="Plug", count=1)])
+        self.assertEqual(r["parts"], [dict(project="anvil.FCStd", project_sha256=sha(a), part="Anvil", count=2, receipt_sha256=sha(self.at("anvil-print", "anvil.receipt.json"))), dict(project="plug.FCStd", project_sha256=sha(b), part="Plug", count=1, receipt_sha256=sha(self.at("plug-print", "plug.receipt.json")))])
         self.assertEqual(plate.saved(self.at("kit.FCStd")), {(a, "Anvil"): 2, (b, "Plug"): 1}); self.make((b, "Plug", 1)); self.assertEqual(sorted(os.listdir(d)), ["kit.3mf", "kit.plate.json", "plug.receipt.json"])
 
     def test_no_list_or_a_broken_one_is_an_empty_choice(self):

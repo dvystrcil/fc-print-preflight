@@ -27,6 +27,7 @@ def _json(path):
 
 
 def _stem(path): return os.path.splitext(os.path.basename(path))[0]
+def _beside(stl): return stl[:-len(".stl")] + ".receipt.json"
 def export_folder(project): return os.path.splitext(project)[0] + "-print"
 def folder(assembly): return os.path.splitext(assembly)[0] + "-plate"
 
@@ -68,6 +69,16 @@ def saved(assembly):
     except (TypeError, KeyError, ValueError): return {}
 
 
+def current(assembly, profile):
+    """is the last plate still what these projects would give? Then it can go to the slicer as it is"""
+    out = folder(assembly); r = _json(os.path.join(out, _stem(assembly) + ".plate.json")); path = os.path.join(out, _stem(assembly) + ".3mf"); rows = saved(assembly)
+    if not rows or not os.path.isfile(path) or r.get("plate_sha256") != _sha(path) or r.get("project_sha256") != _sha(assembly): return False
+    for (p, n), was in zip(rows, r["parts"]):
+        s = state(p, n, profile)
+        if not s.ready or _sha(_beside(s.stl)) != was.get("receipt_sha256"): return False
+    return True
+
+
 def _from(d, path):
     """the project as the list names it: from the assembly's folder, so the two can move together"""
     try: return os.path.relpath(path, d).replace(os.sep, "/")
@@ -86,12 +97,12 @@ def write(assembly, rows, profile):
     try:
         path = os.path.join(tmp, stem + ".3mf"); threemf.write(path, stem, every, bed, threemf.settings([s.receipt for *_, s in got])); names = set()
         for _, _, _, s in got:
-            src = s.stl[:-len(".stl")] + ".receipt.json"; base = os.path.basename(src)[:-len(".receipt.json")]; name = base; i = 2
+            src = _beside(s.stl); base = os.path.basename(src)[:-len(".receipt.json")]; name = base; i = 2
             while name in names: name = f"{base}-{i}"; i += 1
             names.add(name); shutil.copyfile(src, os.path.join(tmp, name + ".receipt.json"))
         with open(os.path.join(tmp, stem + ".plate.json"), "w", encoding="utf-8") as f:
             json.dump(dict(version=1, project=os.path.basename(assembly), project_sha256=_sha(assembly), plate_sha256=_sha(path),
-                           parts=[dict(project=_from(d, p), project_sha256=s.receipt["project_sha256"], part=n, count=k) for p, n, k, s in got]), f, indent=1); f.write("\n")
+                           parts=[dict(project=_from(d, p), project_sha256=s.receipt["project_sha256"], part=n, count=k, receipt_sha256=_sha(_beside(s.stl))) for p, n, k, s in got]), f, indent=1); f.write("\n")
         os.makedirs(out, exist_ok=True); new = set(os.listdir(tmp))
         for n in os.listdir(out):                             # only what an earlier plate left: other files in there are the person's own
             if n not in new and n.endswith(".receipt.json"): os.remove(os.path.join(out, n))
