@@ -388,6 +388,7 @@ class Window(unittest.TestCase):
         r["Block"].n.setValue(3); self.assertEqual(p.go.text(), "Make the Plate (4 parts)"); p.go.click(); spin(); self.assertEqual(p.state.warn, ()); self.assertTrue(os.path.isfile(p.plate())); self.assertTrue(p.open.isVisible()); self.assertIn("3 x Block", p.state.text()); shot("52-plate-made")
         self.press("Close"); self.open("PrintPreflight_Plate"); self.assertEqual({n: x.n.value() for n, x in self.rows().items()}, {hook: 1, "Block": 3}); self.assertEqual(App.ActiveDocument.Name, k.Name); p = platepanel.PlatePanel.shown; self.assertTrue(p.open.isVisible(), "the last plate still counts")
         self.rows()["Block"].n.setValue(2); self.assertFalse(p.open.isVisible(), "the list isn't what is in the 3MF any more"); self.rows()["Block"].n.setValue(3); self.assertTrue(p.open.isVisible())
+        self.assertIn("On the plate:", (p.go.click(), spin(), p.state.text())[2]); self.rows()["Block"].n.setValue(99); p.go.click(); spin(); self.assertEqual(p.state.warn, ()); self.assertIn("These parts need 2 plates.", p.state.text()); self.assertIn("must have the same bed", p.state.text()); self.assertIn("Plate 2:", p.state.text()); self.assertTrue(p.open.isVisible()); self.assertLessEqual(p.form.minimumSizeHint().width(), 320); shot("53-two-plates")
 
     def test_an_assembly_opened_from_the_disk_has_no_unsaved_parts(self):
         """FreeCAD opens the part files with it"""

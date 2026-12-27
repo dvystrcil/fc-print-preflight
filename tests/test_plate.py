@@ -5,7 +5,7 @@ import hashlib, json, os, sys, tempfile, unittest, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, "..")); sys.path.insert(0, HERE)
 from print_preflight import noteform, plate, printer
 from print_preflight.chain import receipt as rc
-from test_threemf import box, on_bed
+from test_threemf import box, on_bed, on_plates
 
 PROFILE = printer.profile(printer.START)
 NOTE = {"up": [0, 0, 1], "why_up": "a test", "loads": "none: a test", "fits": "none: a test", "top_chamfer": "none"}
@@ -55,7 +55,7 @@ class State(Case):
 
 
 class Plate(Case):
-    def make(self, *rows, bed=(235, 235)): return plate.write(self.at("kit.FCStd"), rows, dict(PROFILE, bed_mm=list(bed)))
+    def make(self, *rows, bed=(235, 235)): path, self.on = plate.write(self.at("kit.FCStd"), rows, dict(PROFILE, bed_mm=list(bed))); return path
 
     def setUp(self):
         super().setUp()
@@ -97,11 +97,18 @@ class Plate(Case):
         with self.assertRaises(plate.NotReady) as e: self.make((a, "Part", 1))
         self.assertIn("changed since", str(e.exception)); self.assertEqual(open(self.at("kit-plate", "kit.3mf"), "rb").read(), before)
 
-    def test_too_much_for_one_bed_is_said(self):
-        a = self.part("a", size=(100, 100, 5)); self.make((a, "Part", 4))
-        for rows, bed in (((a, "Part", 5), (235, 235)), ((a, "Part", 1), (90, 235))):
-            with self.assertRaises(plate.NotReady) as e: self.make(rows, bed=bed)
-            self.assertIn("bed", str(e.exception))
+    def test_too_much_for_one_bed_goes_on_more_plates(self):
+        """the owner, 2026-12-26: "Print Preflight should allow for multiple plates". Still one 3MF, and one list"""
+        a, b = self.part("a", "Big", (100, 100, 5)), self.part("b", "Small", (20, 20, 5)); self.make((a, "Big", 4)); self.assertEqual(self.on, [[("Big", 4)]])
+        path = self.make((b, "Small", 1), (a, "Big", 5)); self.assertEqual(self.on, [[("Small", 1), ("Big", 4)], [("Big", 1)]]); self.assertEqual(on_plates(path), 2)
+        self.assertEqual(plate.saved(self.at("kit.FCStd")), {(b, "Small"): 1, (a, "Big"): 5}); self.assertTrue(plate.current(self.at("kit.FCStd"), PROFILE))
+
+    def test_a_part_that_fits_no_plate_is_named(self):
+        a, b = self.part("a", "Long", (300, 100, 5)), self.part("b", "Small", (20, 20, 5))
+        with self.assertRaises(plate.NotReady) as e: self.make((b, "Small", 1), (a, "Long", 2))
+        self.assertEqual(str(e.exception), "Long is too big for your bed (235 x 235 mm), even when it is turned. Take it off."); self.assertFalse(os.path.exists(self.at("kit-plate")))
+
+    def test_nothing_chosen_is_said(self):
         with self.assertRaises(plate.NotReady): self.make()
 
 
