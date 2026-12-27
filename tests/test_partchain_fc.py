@@ -63,7 +63,7 @@ class Chain(unittest.TestCase):
     def test_a_part_too_big_for_the_bed_is_said(self):
         """a warning: the same files come out. A profile without a bed says nothing"""
         p = bracket(self.at("b.FCStd")); said = lambda **k: (lambda r: (r["result"], r["stl_sha256"], [f["text"] for f in r["warns"] if f["rule"] == "size"]))(ch.run(p, lambda l, o: NOTE, dict(PROFILE, **k), self.at("out"))[0])
-        ok, stl, none = said(); self.assertEqual((ok, none), ("OK", [])); ok, small, one = said(bed_mm=[30, 20]); self.assertEqual((ok, small, len(one)), ("OK", stl, 1)); self.assertIn("the bed is 30 x 20", one[0]); self.assertEqual(said(bed_mm=None)[2], [])
+        ok, stl, none = said(); self.assertEqual((ok, none), ("OK", [])); ok, small, one = said(bed_mm=[29, 20]); self.assertEqual((ok, small, len(one)), ("OK", stl, 1)); self.assertIn("the bed is 29 x 20", one[0]); self.assertEqual(said(bed_mm=None)[2], [])
 
     def test_a_part_that_does_not_fit_says_what_would(self):
         """the receipt keeps its line and gets the words beside it, so an old receipt still compares as the same part. The height counts only when the profile has one"""
@@ -80,6 +80,18 @@ class Chain(unittest.TestCase):
         p = bracket(self.at("b.FCStd")); said = lambda bed: (lambda r: (r["result"], [(f["rule"], f["text"]) for f in r["warns"] if f["rule"] in ("size", "turn")]))(ch.run(p, lambda l, o: NOTE, dict(PROFILE, bed_mm=bed), self.at("out"))[0])
         size = ch.run(p, lambda l, o: NOTE, PROFILE, self.at("out"))[0]["measured"]["size"]; x, y = round(size[0]), round(size[1]); self.assertEqual(sorted((x, y)), [20, 30])
         ok, ((rule, words),) = said([y + 1, x + 1]); self.assertEqual((ok, rule), ("OK", "turn")); self.assertIn("only when turned about 90 degrees", words); self.assertEqual(said([x + 1, y + 1]), ("OK", []))
+
+    def test_the_outline_decides_whether_a_part_fits_turned(self):
+        """146 x 250 with its corners cut: too big as a rectangle, and it fits a 235 bed from corner to corner. What is said is what the 3MF does, whichever way it has to turn"""
+        import math, re, zipfile
+        outline = [(0, 0), (30, 0), (146, 116), (146, 250), (116, 250), (0, 134)]; turns = []
+        for side in (1, -1):
+            doc = FreeCAD.newDocument("lean"); P = [V(side * x, y, 0) for x, y in outline]; doc.addObject("Part::Feature", "Lean").Shape = Part.Face(Part.makePolygon(P + P[:1])).extrude(V(0, 0, 8)); doc.recompute(); path = self.at("lean.FCStd"); doc.saveAs(path); FreeCAD.closeDocument(doc.Name)
+            r, = ch.run(path, lambda l, o: NOTE, dict(PROFILE, bed_mm=[235, 235]), self.at("out")); found = [(f["rule"], f["text"]) for f in r["warns"] if f["rule"] in ("size", "turn")]
+            self.assertEqual([k for k, _ in found], ["turn"], found); turns.append(int(re.search(r"^146 x 250 mm fits the 235 x 235 bed only when turned about (\d+) degrees$", found[0][1])[1]))
+            with zipfile.ZipFile(self.at("out/lean.3mf")) as z: c, s = map(float, re.search('<item [^>]*transform="(\\S+) (\\S+)', z.read("3D/3dmodel.model").decode()).groups())
+            self.assertAlmostEqual(math.degrees(math.atan2(s, c)), turns[-1], delta=0.51)
+        self.assertEqual(sum(turns) % 90, 0, turns); self.assertNotEqual(*turns)
 
     def test_twice_gives_the_same_part(self):
         p = bracket(self.at("b.FCStd")); a, = self.go(p); b, = self.go(p)

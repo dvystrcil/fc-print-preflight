@@ -81,7 +81,7 @@ def plate(tris, up, bed=None):
     h = [sum(a * b for a, b in zip(p, up)) for t in tris for p in t]; lo, hi = min(h), max(h); a, b = axes(up); P = [(sum(x * y for x, y in zip(p, a)), sum(x * y for x, y in zip(p, b))) for t in tris for p in t]
     x0, x1, y0, y1 = min(p[0] for p in P), max(p[0] for p in P), min(p[1] for p in P), max(p[1] for p in P); m = 0.15 * max(x1 - x0, y1 - y0); z = lo - 0.002 * (hi - lo); corners = [(x0 - m, y0 - m), (x1 + m, y0 - m), (x1 + m, y1 + m), (x0 - m, y1 + m)]
     if bed:                      # the bed itself, the part in its middle. A part that fits only turned: the bed turns, the part stays
-        t = math.radians(where.chain().pn.bed_turn(x1 - x0, y1 - y0, bed) or 0); k, s = math.cos(t), math.sin(t); corners = [((x0 + x1) / 2 + u * k + v * s, (y0 + y1) / 2 - u * s + v * k) for u, v in ((i * bed[0] / 2, j * bed[1] / 2) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1)))]
+        _, k, s, l, r, f, e = where.orient().lie(P, bed) or (0, 1, 0, x0, x1, y0, y1); corners = [(u * k + v * s, v * k - u * s) for u, v in (((l + r + i * bed[0]) / 2, (f + e + j * bed[1]) / 2) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1)))]
     c = coin.SoCoordinate3(); c.point.setValues(0, 4, [tuple(a[i] * x + b[i] * y + up[i] * z for i in range(3)) for x, y in corners])
     s = coin.SoSeparator(); s.addChild(c)
     for side, see_through in ((coin.SoShapeHints.COUNTERCLOCKWISE, 0.5), (coin.SoShapeHints.CLOCKWISE, 0.85)):

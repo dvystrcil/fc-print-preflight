@@ -625,6 +625,18 @@ class Window(unittest.TestCase):
                 p = layerspanel.LayersPanel(self.doc); p.profile = dict(p.profile, bed_mm=bed); p.load(0); self.assertEqual(self.corners(p.marks.root), want, (up, bed)); p.marks.clear(); seen.append(tuple(want))
         self.assertTrue(seen[1] == seen[2] or seen[5] == seen[6], "one of 30 x 90 and 90 x 30 is turned, so they lie the same"); self.assertGreater(len(set(seen)), 5)
 
+    def test_a_part_that_fits_only_turned_lies_inside_the_drawn_bed(self):
+        """as in the 3MF. 146 x 250 with its corners cut: the bed must turn the right way for it, and for its mirror image, and its middle isn't the part's"""
+        from pivy import coin
+        outline = [(0, 0), (30, 0), (146, 116), (146, 250), (116, 250), (0, 134)]
+        for side in (1, -1):
+            for up, at in (((0, 0, 1), lambda x, y, z: (x, y, z)), ((0, 0, -1), lambda x, y, z: (-x, y, -z))):
+                P = [(side * x, y) for x, y in outline]; tris = [tuple(at(*q, z) for q in (P[0], P[i], P[i + 1])) for z in (0, 8) for i in range(1, 5)]
+                root = marks.plate(tris, up, (235, 235)); find = coin.SoSearchAction(); find.setType(coin.SoCoordinate3.getClassTypeId()); find.apply(root); o, a, _, b = (V(*q.getValue()) for q in find.getPath().getTail().point.getValues())
+                self.assertAlmostEqual((a - o).Length, 235, 2); self.assertAlmostEqual((b - o).Length, 235, 2)
+                for q in {q for t in tris for q in t}:
+                    for e in (a - o, b - o): self.assertTrue(-0.01 <= (V(*q) - o) * e.normalize() <= 235.01, (side, up, q))
+
     def strip(self, p, tris):
         """(is all of the part in what the panel leaves free, how much of that it takes on its tighter side)"""
         v = Gui.activeDocument().activeView(); w, h = v.getSize(); f0, f1 = p.marks.free(); P = [v.getPointOnScreen(V(*q)) for q in {tuple(round(c, 3) for c in q) for t in tris for q in t}]; x, y = [q[0] for q in P], [q[1] for q in P]

@@ -90,17 +90,16 @@ def one(o, history, label, note, profile, out, name, own=None):
     pl = as_printed(new, up); done = new.copy(); done.Placement = pl.multiply(done.Placement); b = done.optimalBoundingBox()
     r["measured"] = dict(volume=round(done.Volume, 3), area=round(done.Area, 3), size=[round(x, 3) for x in (b.XLength, b.YLength, b.ZLength)])
     bed = [float(x) for x in profile.get("bed_mm") or []]
-    turn = pn.bed_turn(b.XLength, b.YLength, bed) if bed else 0
+    os.makedirs(out, exist_ok=True); stl = os.path.join(out, name + ".stl"); done.exportStep(os.path.join(out, name + ".step")); mesh, _, mr, _ = meshcheck.clean_mesh(done, stl); pts, tris = mesh.Topology
+    way = orient.lie([(p.x, p.y) for p in pts], bed) if bed else (0,); turn = way and way[0]      # from the STL's points, as the 3MF does it
     if turn: r["warns"].append(_f("turn", f"{b.XLength:.0f} x {b.YLength:.0f} mm fits the {bed[0]:g} x {bed[1]:g} bed only when turned about {turn:.0f} degrees"))
     high = profile.get("height_mm"); big = [f"{b.XLength:.0f} x {b.YLength:.0f} mm on the bed, and the bed is {bed[0]:g} x {bed[1]:g}"] if turn is None else []
     if high and b.ZLength > high + 0.01: big.append(f"{b.ZLength:.0f} mm high as printed, and the printer prints {high:g} mm high")
     if big:      # with what would fit, in the panel's words
         ways = orient.rank(orient.triangles(new), [l["stretch"] for l in note["loads"] if pn._vec(l.get("stretch"))] if isinstance(note.get("loads"), list) else [], float(profile["teardrop"]["overhang_deg"]), bed, high)
         r["warns"] += [dict(_f("size", t), say=orient.too_big(ways, dict(up=pn._vec(tuple(up)), fits=False, low=turn is None), high)) for t in big[:1]] + [_f("size", t) for t in big[1:]]
-    os.makedirs(out, exist_ok=True); stl = os.path.join(out, name + ".stl")
-    done.exportStep(os.path.join(out, name + ".step")); mesh, _, mr, _ = meshcheck.clean_mesh(done, stl)
     if not mr["ok"]: r["fails"].append(_f("mesh", f"the STL isn't clean: {meshcheck.report_text(mr)}"))
-    back = pl.inverse(); pts, tris = mesh.Topology
+    back = pl.inverse()
     for z, (x0, x1, y0, y1), _n in floating.floating_starts([tuple(p) for p in pts], tris):
         at = tuple(round(c, 2) for c in back.multVec(V((x0 + x1) / 2, (y0 + y1) / 2, z)))
         if not pn.excepted(note, "air", at): r["fails"].append(_f("air", f"starts in mid-air, {z:.1f} above the bed{BUILD}", at))

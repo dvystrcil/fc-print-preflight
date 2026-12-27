@@ -153,7 +153,8 @@ Keep each part in a project of its own, and link the parts into an assembly (`Ap
 - If the parts don't fit on your bed side by side, they go on as many plates as they need. The panel says what is on each. They are all in the one 3MF, and OrcaSlicer
   shows them as plates beside each other. Slice and print one after the other. The printer you choose there must have the same bed
   size as **Printer Settings**: OrcaSlicer spaces its plates by it, so with another size the parts lie beside the middle, or over the edge.
-- A part that fits your bed only turned, for example from corner to corner, is turned.
+- A part that fits your bed only turned, for example from corner to corner, is turned. **Print Check** says so, and by how much. Its outline counts, not the box round it.
+  The part's own STL isn't turned: if you open that one, turn it yourself.
 - One slicer setting counts for the whole 3MF: when one part needs the slicer's supports, OrcaSlicer turns them on for all of them.
 
 ## Without the window

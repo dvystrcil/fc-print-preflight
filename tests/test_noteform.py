@@ -119,6 +119,11 @@ class NoteForm(unittest.TestCase):
             self.assertNotRegex(got, r"profile|bridges|filler|facets \(|helper|\br \d|fresh|please|\\\d", text)
         self.assertEqual(nf.finding(dict(rule="wall", text="something new"), True), "something new")
 
+    def test_a_part_that_is_turned_for_you(self):
+        """the 3MF has it turned, so there is nothing to do, unless the person opens the STL"""
+        got = nf.finding(dict(rule="turn", text="146 x 250 mm fits the 235 x 235 bed only when turned about 45 degrees"), True)
+        self.assertEqual(got, "Your part is 146 x 250 mm, and fits on the 235 x 235 mm bed only when it is turned about 45 degrees.\nThe 3MF gets it turned already. If you open the STL instead, turn it counter-clockwise in your slicer.")
+
     def test_one_name_for_the_panel_and_for_the_position(self):
         """the chain still says "way up": the panels don't"""
         big = dict(rule="size", text="250 x 30 mm on the bed, and the bed is 220 x 220", say="Too big for your bed this way up. It fits with the front on the bed.")
