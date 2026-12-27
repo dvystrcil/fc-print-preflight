@@ -10,7 +10,7 @@ Print shops call the check before printing the *preflight*. This is that check f
 |---|---|
 | **Printed Sizes** | Adds this printer's own sizes to your project: a layer, a line, and walls of 2, 3, 4 and 6 whole lines. Your sketches can use them |
 | **About Your Part** | Asks how your part will be printed and used. It suggests a print position and draws the layers on the model, and you decide. Then you write down the loads and the fits |
-| **Print Check** | Finds places on your part that may not print well, by [the print rules](https://github.com/dvystrcil/vt350/blob/main/platform/freecad/PRINT-RULES.md). Each finding is marked on the model |
+| **Print Check** | Finds places on your part that may not print well, by [the print rules](PRINT-RULES.md). Each finding is marked on the model |
 | **Layers** | Cuts the model open at any layer, and draws the printed lines. Lines that will print in mid-air are red |
 | **Export for Printing** | Makes the files for your slicer: a 3MF, the STL, the STEP and a receipt. It adds pointed reliefs, slopes and chamfers that help the part print, checks the part first, and can open it in your slicer |
 | **Make a Plate** | Puts the parts of an assembly, or of several projects, together in one 3MF for your slicer |
@@ -122,7 +122,7 @@ on a second plate if they don't all fit on one.
 - To use another slicer later, click **Choose Another Slicer…**.
 
 **How it suggests a direction:** no load may pull the layers apart, and then the fewest overhangs win
-([rule 1](https://github.com/dvystrcil/vt350/blob/main/platform/freecad/PRINT-RULES.md)). Until you add the loads, it judges the shape alone: it leaves out the directions
+([rule 1](PRINT-RULES.md)). Until you add the loads, it judges the shape alone: it leaves out the directions
 whose smallest layer is under half of the best one's, because a print splits there first. It can't see which face must
 look good, or which fit matters. Before any loads are given, its first choice matched the way 26 of 33 parts of
 [the VT350](https://github.com/dvystrcil/vt350) are printed, and one of its first three matched 31.
