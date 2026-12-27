@@ -1,4 +1,4 @@
-"""One 3MF from several projects, for Make a Plate: which parts are ready, and the files. Plain python3; no FreeCAD, no window.
+"""One 3MF from several projects, on as many plates as they need, for Make a Plate: which parts are ready, and the files. Plain python3; no FreeCAD, no window.
 
 A part counts as ready when its last export (<project>-print/) passed, and still belongs to the project, the answers in About Your Part and the
 printer settings of now. The plate goes to <assembly>-plate/: the 3MF, the receipt of every part on it, and <assembly>.plate.json, which says what
@@ -86,16 +86,18 @@ def _from(d, path):
 
 
 def write(assembly, rows, profile):
-    """rows: [(project, part, how many)]. The 3MF's path. Everything is checked first, so an older plate stays when this one can't be made"""
+    """rows: [(project, part, how many)]. (the 3MF's path, [[(part, how many)]], a list for each plate in it). Everything is checked first, so an
+    older plate stays when this one can't be made"""
     if not rows: raise NotReady("Tick at least one part.")
     d = os.path.dirname(os.path.abspath(assembly)); got = [(p, n, k, state(p, n, profile)) for p, n, k in rows]
     bad = [f"{n} ({os.path.basename(p)}): {s.why}" for p, n, _, s in got if not s.ready]
     if bad: raise NotReady("\n".join(bad))
     bed = profile.get("bed_mm") or threemf.BED; every = [(n, s.stl) for _, n, k, s in got for _ in range(k)]
-    if not threemf.fits([p for _, p in every], bed): raise NotReady(f"These parts don't fit on one bed ({bed[0]:g} x {bed[1]:g} mm) side by side. Take some off, and make a second plate.")
+    big = list(dict.fromkeys(every[i][0] for i in threemf.too_big([p for _, p in every], bed)))
+    if big: raise NotReady("\n".join(f"{n} is too big for your bed ({bed[0]:g} x {bed[1]:g} mm), even when it is turned. Take it off." for n in big))
     out = folder(assembly); stem = _stem(assembly); tmp = out + ".new"; shutil.rmtree(tmp, ignore_errors=True); os.makedirs(tmp)
     try:
-        path = os.path.join(tmp, stem + ".3mf"); threemf.write(path, stem, every, bed, threemf.settings([s.receipt for *_, s in got])); names = set()
+        path = os.path.join(tmp, stem + ".3mf"); plates = threemf.write(path, stem, every, bed, threemf.settings([s.receipt for *_, s in got])); names = set()
         for _, _, _, s in got:
             src = _beside(s.stl); base = os.path.basename(src)[:-len(".receipt.json")]; name = base; i = 2
             while name in names: name = f"{base}-{i}"; i += 1
@@ -108,4 +110,4 @@ def write(assembly, rows, profile):
             if n not in new and n.endswith(".receipt.json"): os.remove(os.path.join(out, n))
         for n in sorted(new, key=lambda n: n.endswith(".plate.json")): os.replace(os.path.join(tmp, n), os.path.join(out, n))
     finally: shutil.rmtree(tmp, ignore_errors=True)
-    return os.path.join(out, stem + ".3mf")
+    return os.path.join(out, stem + ".3mf"), [list(collections.Counter(every[i][0] for i in sorted(on)).items()) for on in plates]

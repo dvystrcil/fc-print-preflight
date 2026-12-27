@@ -18,6 +18,13 @@ def unsaved(path):
     return any(d.FileName and os.path.realpath(d.FileName) == os.path.realpath(path) and Gui.getDocument(d.Name) and Gui.getDocument(d.Name).Modified for d in App.listDocuments().values())
 
 
+def on_plates(plates, bed):
+    """what lies where, in words"""
+    lines = ["\n".join(f"{k} x {n}" for n, k in on) for on in plates]
+    if len(lines) == 1: return "On the plate:\n" + lines[0]
+    return f"These parts need {len(lines)} plates. All of them are in the one 3MF, and each is a print of its own. The printer you choose in your slicer must have the same bed, {bed[0]:g} x {bed[1]:g} mm, or the parts don't lie in the middle of their plates.\n\n" + "\n\n".join(f"Plate {i}:\n{t}" for i, t in enumerate(lines, 1))
+
+
 class Row(W.QWidget):
     def __init__(self, key, n, want, changed):
         super().__init__(); self.key, self.want, self.state = key, want, None; g = W.QGridLayout(self); g.setContentsMargins(0, 2, 0, 2); g.setColumnStretch(0, 1)
@@ -99,9 +106,9 @@ class PlatePanel(ToSlicer):
         self.made = None; self.sent.say(""); rows = [(*r.key, r.n.value()) for r in self.rows if r.tick.isChecked()]
         try:
             if Gui.getDocument(self.doc.Name).Modified: self.doc.save(); Gui.getDocument(self.doc.Name).Modified = False
-            path = plate.write(self.doc.FileName, rows, where.chain().rc.load(where.profile()))
+            p = where.chain().rc.load(where.profile()); path, plates = plate.write(self.doc.FileName, rows, p)
         except (plate.NotReady, OSError, ValueError) as e: bad = str(e); self.state.say(bad, *bad.split("\n")); self.look(); return
-        self.made = set(rows); self.look(); self.state.say("On the plate:\n" + "\n".join(f"{k} x {n}" for _, n, k in rows) + f"\n\nSaved as {os.path.basename(path)} in the folder {os.path.basename(plate.folder(self.doc.FileName))}.\n\nClick Open in My Slicer, or open the 3MF yourself.")
+        self.made = set(rows); self.look(); self.state.say(on_plates(plates, p.get("bed_mm") or plate.threemf.BED) + f"\n\nSaved as {os.path.basename(path)} in the folder {os.path.basename(plate.folder(self.doc.FileName))}.\n\nClick Open in My Slicer, or open the 3MF yourself.")
 
     def plate(self): return os.path.join(plate.folder(self.doc.FileName), os.path.splitext(os.path.basename(self.doc.FileName))[0] + ".3mf")
     def reject(self): Gui.Control.closeDialog(); return True

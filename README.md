@@ -111,11 +111,12 @@ stay as it is, choose *Use my slicer's supports*. Then a place that starts in mi
 
 ![The question in Print Check](docs/support.png)
 
-**Open in My Slicer** starts your slicer with `<project>.3mf`. Every part of the project is in it, on your bed and the right way up.
+**Open in My Slicer** starts your slicer with `<project>.3mf`. Every part of the project is in it, on your bed and the right way up,
+on a second plate if they don't all fit on one.
 
 - **OrcaSlicer 2.5 or newer** keeps the printer, filament and presets you chose there. It takes over the layer height the part was checked with. If
   you chose *Use my slicer's supports* and something hangs, it also turns supports on, for every part in the file.
-- **Another slicer** should load the shapes alone. Set the layer height, and supports if you need them, yourself. This wasn't tried.
+- **Another slicer** should load the shapes alone, and those of a second plate may lie beside the bed. Set the layer height, and supports if you need them, yourself. This wasn't tried.
 - The program file is what you would double-click to start the slicer, for example an AppImage. For a Flatpak it is in
   `/var/lib/flatpak/exports/bin`, or in `~/.local/share/flatpak/exports/bin`. On macOS it is the app itself.
 - To use another slicer later, click **Choose Another Slicer…**.
@@ -136,7 +137,7 @@ then nothing checks whether a part is too high.
 - To change the numbers later, click **Print Check**, then **Printer Settings**.
 - **Use a Settings File…** takes a file somebody gave you. If you change its settings, you get your own copy.
 
-### Several parts on one plate
+### Several parts at once
 
 Keep each part in a project of its own, and link the parts into an assembly (`App::Link`). The assembly then knows which parts it needs, and how many.
 
@@ -149,8 +150,11 @@ Keep each part in a project of its own, and link the parts into an assembly (`Ap
 - The plate goes to `<assembly>-plate` beside the assembly: the 3MF, the receipt of each part, and a list of what is on it. Next time, the panel starts from that list.
 - An assembly that shows itself twice, put together and taken apart, still counts each part once.
 - A shape that was copied into the assembly, not linked, isn't found. Click **Add Project** and choose its project. That also works without an assembly.
-- If the parts don't fit on your bed side by side, the panel says so. Then make two plates.
-- One slicer setting counts for the whole plate: when one part needs the slicer's supports, OrcaSlicer turns them on for all of them.
+- If the parts don't fit on your bed side by side, they go on as many plates as they need. The panel says what is on each. They are all in the one 3MF, and OrcaSlicer
+  shows them as plates beside each other. Slice and print one after the other. The printer you choose there must have the same bed
+  size as **Printer Settings**: OrcaSlicer spaces its plates by it, so with another size the parts lie beside the middle, or over the edge.
+- A part that fits your bed only turned, for example from corner to corner, is turned.
+- One slicer setting counts for the whole 3MF: when one part needs the slicer's supports, OrcaSlicer turns them on for all of them.
 
 ## Without the window
 
