@@ -70,6 +70,14 @@ def problems(note):
         if not _said(r.get("what")): out.append("fits: a fit has no `what`")
         if isinstance(r.get("clearance"), bool) or not isinstance(r.get("clearance"), (int, float)): out.append(f"fits: {name}: `clearance` is missing (mm)")
         if not _said(r.get("why")): out.append(f"fits: {name}: `why` is missing")
+    if "pads" in note:
+        rows = note["pads"] if isinstance(note["pads"], list) and note["pads"] else [None]
+        for r in rows:
+            if not isinstance(r, dict): out.append("pads: list them, each with `what`, `diameter`, `height` and `at`, or leave the line out"); continue
+            name = r["what"] if _said(r.get("what")) else "a pad"
+            if not _said(r.get("what")): out.append("pads: a pad has no `what`")
+            elif not all(_size(r.get(k)) for k in ("diameter", "height")): out.append(f"pads: {name}: `diameter` and `height` must be numbers above 0 (mm)")
+            elif not _places(r.get("at")): out.append(f"pads: {name}: `at` is missing: a list of places [x, y, z], the middle of each pad")
     if note.get("top_chamfer", TOPS[0]) not in TOPS: out.append(f"top_chamfer: must be one of {', '.join(TOPS)}, not {note['top_chamfer']!r}")
     if note.get("slopes", False) is not False: out.append(f"slopes: must be false, or leave the line out, not {note['slopes']!r}")
     if "support" in note and note["support"] not in SUPPORTS: out.append(f"support: must be {' or '.join(SUPPORTS)}, or leave the line out, not {note['support']!r}")
@@ -80,6 +88,20 @@ def problems(note):
         if not ok: out.append("exceptions: `at` is missing ([x, y, z], the place the check printed)")
         if not _said(r.get("why")): out.append("exceptions: `why` is missing")
     return out
+
+
+def _size(v): return not isinstance(v, bool) and isinstance(v, (int, float)) and math.isfinite(v) and v > 0
+
+
+def _places(v):
+    return isinstance(v, list) and bool(v) and all(isinstance(p, (list, tuple)) and len(p) == 3 and all(not isinstance(c, bool) and isinstance(c, (int, float)) and math.isfinite(c) for c in p) for p in v)
+
+
+def pads(note):
+    """[dict(what, diameter, height, at)], one per place. Entries that aren't complete are left out; problems() names them"""
+    rows = note.get("pads"); rows = rows if isinstance(rows, list) else []
+    return [dict(what=r["what"], diameter=float(r["diameter"]), height=float(r["height"]), at=at) for r in rows
+            if isinstance(r, dict) and _said(r.get("what")) and _size(r.get("diameter")) and _size(r.get("height")) and _places(r.get("at")) for at in r["at"]]
 
 
 def top_chamfer(note, profile):

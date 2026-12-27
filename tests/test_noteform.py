@@ -94,7 +94,7 @@ class NoteForm(unittest.TestCase):
     def test_every_gap_in_a_note_is_said_in_plain_words(self):
         """each message printnote can give, through nf.gap: none of the file's own words may reach the form"""
         bad = [dict(up=None), dict(why_up=""), dict(loads=""), dict(fits=""), dict(loads=[dict(stretch=[0, 1, 0])]), dict(loads=[dict(what="a bag")]), dict(loads=[dict(what="a bag", stretch=[1, 0, 0])]),
-               dict(fits=[dict(clearance=0.5, why="x")]), dict(fits=[dict(what="M4", why="x")]), dict(fits=[dict(what="M4", clearance=0.5)]), dict(exceptions=[dict(rule="nose")]), dict(top_chamfer="big"), dict(support="magic"), dict(slopes="no")]
+               dict(fits=[dict(clearance=0.5, why="x")]), dict(fits=[dict(what="M4", why="x")]), dict(fits=[dict(what="M4", clearance=0.5)]), dict(exceptions=[dict(rule="nose")]), dict(top_chamfer="big"), dict(support="magic"), dict(pads="four"), dict(pads=[dict(what="feet")]), dict(slopes="no")]
         for b in bad:
             got = self.noted(**b); self.assertTrue(got, b)
             for _, t in got:
@@ -110,7 +110,10 @@ class NoteForm(unittest.TestCase):
              ("source", "a finished solid, no sketches: it can't be changed or rebuilt"), ("source", "sketch Base: not fully constrained, so a rebuild may move it"), ("source", "its curves are flat facets (40 edges), from an STL: no helper can see its bores. Draw it again with real circles"),
              ("rebuild", "one valid solid, please: 2 solids, valid True"), ("solid", "one valid solid, please: 1 solids, valid False"), ("rebuild", "doesn't rebuild: Pad: it failed"), ("rebuild", "no part in it: no body and no solid"), ("mesh", "the STL isn't clean: mesh closed False"),
              ("treatment", "the points, slopes and chamfers are used as they are in the project: Slope was changed by hand"), ("treatment", "the points, slopes and chamfers in the project are out of date: the shape changed. This check and the exported files use fresh ones"),
-             ("treatment", "Top chamfer is switched off in the project, so the part doesn't have it"), ("treatment", "Slope and Bed chamfer are switched off in the project, so the part doesn't have them")]
+             ("treatment", "Top chamfer is switched off in the project, so the part doesn't have it"), ("treatment", "Slope and Bed chamfer are switched off in the project, so the part doesn't have them"),
+             ("pad", "no place for silicone feet: too near an edge: 4.0 from its middle, and it needs 6.7"), ("pad", "no place for silicone feet: too near another pad"), ("pad", "no place for silicone feet: too thin there: it needs 1.8 of plastic behind the face"),
+             ("pad", "no place for silicone feet: the place isn't on a flat face"), ("pad", "no place for silicone feet: its face hangs over the bed, so a recess in it would print in mid-air"), ("pad", "no place for silicone feet: it isn't cut yet"),
+             ("pad", "the part can tip over: its middle of mass is outside its 4 pads")]
 
     def test_every_finding_says_what_is_wrong_and_then_how_to_fix_it(self):
         for rule, text in self.CHAIN:

@@ -13,6 +13,7 @@
 # Warns:
 #   bed     a first-layer edge with no room for the chamfer (printchamfer skips those): look at each, elephant's foot
 #           may matter there
+#   pad     a place for a stick-on pad that the About Your Part file asks for and the part hasn't got, or pads it would tip over (pads.py)
 #   corner  a sharp inside corner standing up from the bed: a crack starts there. Round it, or relieve it with a small
 #           cylinder, if the walls stay thick enough
 # What it can't judge: whether the loads and fits in the note are true, or are all of them. A person reads those.
@@ -20,7 +21,7 @@
 # Never saves anything; the input is untouched.
 import FreeCAD, Part, json, math
 import numpy as np
-from . import printchamfer as pc, printnote as pn, teardrop as td
+from . import pads as pd, printchamfer as pc, printnote as pn, teardrop as td
 
 V = FreeCAD.Vector
 SAMPLE = 0.8               # mm between the spots where the wall is measured
@@ -130,8 +131,8 @@ def corners(sh, up):
     return out
 
 
-def check(sh, note, profile):
-    """{"fails": [...], "warns": [...]}"""
+def check(sh, note, profile, no_place=None):
+    """{"fails": [...], "warns": [...]}. no_place: what prepare.plan() said about the pads, when it made this part"""
     fails = [dict(rule="note", text=p, at=None) for p in pn.problems(note)]; warns = []
     try: up = V(*note["up"]); up.normalize()
     except Exception: return dict(fails=fails, warns=warns)
@@ -154,6 +155,7 @@ def check(sh, note, profile):
         lim = w["min_wall"] if kind == "wall" else w["min_floor"]
         add("wall", f"{kind} {mm:.2f} thick, the profile's least is {lim:.2f}", at, mm=mm)
     warns += [dict(rule="corner", text="sharp inside corner", at=at) for at in corners(sh, up)]
+    warns += [dict(rule="pad", text=text, at=at) for text, at in (pd.left(sh, up, note, profile) if no_place is None else no_place)]
     return dict(fails=fails, warns=warns)
 
 

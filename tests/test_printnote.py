@@ -23,6 +23,13 @@ class Note(unittest.TestCase):
         self.assertEqual(pn.top_chamfer(GOOD, p), ("none", 0.0)); self.assertEqual(pn.top_chamfer(note(top_chamfer="none"), p), ("none", 0.0)); self.assertEqual(pn.problems(note(top_chamfer="none")), []); self.assertEqual(pn.top_chamfer(note(top_chamfer="printer"), p), ("printer", 1.0)); self.assertEqual(pn.top_chamfer(note(top_chamfer="bed"), p), ("bed", 0.5))
         self.assertEqual(pn.problems(note(top_chamfer="bed")), []); bad = pn.problems(note(top_chamfer=0.5)); self.assertEqual(len(bad), 1); self.assertIn("top_chamfer", bad[0])
 
+    def test_pads_are_optional_and_need_a_size_and_places(self):
+        ok = {"what": "silicone feet", "diameter": 7.7, "height": 1.7, "at": [[10, 10, 0], [40, 10, 0]]}
+        self.assertEqual(pn.pads(GOOD), []); self.assertEqual(pn.problems(note(pads=[ok])), []); self.assertEqual([p["at"] for p in pn.pads(note(pads=[ok]))], ok["at"]); self.assertEqual(pn.pads(note(pads=[ok]))[0]["diameter"], 7.7)
+        for bad in ({"what": ""}, {"diameter": 0}, {"diameter": "7"}, {"height": -1}, {"height": True}, {"at": []}, {"at": [10, 10, 0]}, {"at": [[1, 2]]}, {"at": "below"}):
+            n = note(pads=[{**ok, **bad}]); p = pn.problems(n); self.assertEqual(len(p), 1, bad); self.assertTrue(p[0].startswith("pads: "), p); self.assertEqual(pn.pads(n), [], bad)
+        for bad in ("four feet", {}, [3], None): self.assertTrue(pn.problems(note(pads=bad)), bad); self.assertEqual(pn.pads(note(pads=bad)), [])
+
     def test_an_empty_note_names_everything_missing(self):
         text = " ".join(pn.problems({}))
         for word in ("up", "why_up", "loads", "fits"): self.assertIn(word, text)

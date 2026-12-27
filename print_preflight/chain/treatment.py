@@ -4,16 +4,16 @@
     tr.remove(body)                        # apply_all(doc, [(body, note)], profile) and remove(*bodies): several parts, one undo
     own, problems = tr.settle(doc, parts, note_of, profile)      # for the chain, on a throwaway copy: changes that document
 
-- Ordinary Part Design features at the end of the body: sketches and pockets (points), subtractive cones (the roof over a blind
-  bore), sketches and pads (slopes), chamfers. Anybody can open, change, move or switch them off (Suppressed) in a FreeCAD without this code.
+- Ordinary Part Design features at the end of the body: sketches and pockets (points, recesses for pads), grooves (rings for pads), subtractive
+  cones (the roof over a blind bore), sketches and pads (slopes), chamfers. Anybody can open, change, move or switch them off (Suppressed) in a FreeCAD without this code.
 - Ours are known by a text property (PROP), not by their name. It also holds what they were made from, and how we left them.
 - The sizes depend on the faces next to an edge, so a treatment is always worked out from the shape WITHOUT ours.
 - A person's changes win. Switched off stays off; changed or moved by hand is used as it is, and only replaced when they agree.
 """
-import json, os, tempfile
+import json, math, os, tempfile
 
 import FreeCAD, Part, Sketcher
-from . import prepare as pr, printchamfer as pc, printnote as pn, slope
+from . import pads as pd, prepare as pr, printchamfer as pc, printnote as pn, slope
 
 V = FreeCAD.Vector
 PROP = "PrintPreflight"
@@ -56,9 +56,10 @@ def _state(o):
     n = lambda x: round(float(x), 4); s = dict(type=o.TypeId, expr=sorted(map(str, o.ExpressionEngine)))
     if o.TypeId == "PartDesign::Chamfer": s.update(size=n(o.Size), kind=str(o.ChamferType), all=bool(o.UseAllEdges), edges=len(o.Base[1]))
     elif o.TypeId in ("PartDesign::Pocket", "PartDesign::Pad"): s.update(length=n(o.Length), kind=str(o.Type), side=str(o.SideType), reversed=bool(o.Reversed))
+    elif o.TypeId == "PartDesign::Groove": s.update(turn=n(o.Angle), kind=str(o.Type), reversed=bool(o.Reversed))
     elif o.TypeId == "PartDesign::SubtractiveCone": s.update(size=[n(o.Radius1), n(o.Radius2), n(o.Height)], at=[n(x) for x in o.Placement.toMatrix().A])
     elif o.TypeId == "Sketcher::SketchObject":
-        s.update(at=[n(x) for x in o.Placement.toMatrix().A], drawn=[[n(x) + 0.0 for p in (g.StartPoint, g.EndPoint) for x in p[:2]] if isinstance(g, Part.LineSegment) else g.TypeId for g in o.Geometry], held=len(o.Constraints))
+        s.update(at=[n(x) for x in o.Placement.toMatrix().A], drawn=[[n(x) + 0.0 for p in (g.StartPoint, g.EndPoint) for x in p[:2]] if isinstance(g, Part.LineSegment) else [n(g.Radius), n(g.Center.x) + 0.0, n(g.Center.y) + 0.0] if hasattr(g, "Radius") else g.TypeId for g in o.Geometry], held=len(o.Constraints))
     return json.loads(json.dumps(s))
 
 
@@ -73,7 +74,7 @@ def made_from(sh, note, profile):
     """what a treatment depends on, as numbers that can be compared"""
     s = _solid(sh); m = s.MatrixOfInertia.A; c = s.CenterOfMass if hasattr(s, "CenterOfMass") else s.CenterOfGravity
     return json.loads(json.dumps(dict(shape=[s.Volume, s.Area, c.x, c.y, c.z] + [m[i] for i in (0, 1, 2, 5, 6, 10)],
-                                      note=[[float(x) for x in note["up"]], pn.top_chamfer(note, profile)[0], [e for e in note.get("exceptions", []) if e.get("rule") in ("bed", "bore", "slope")]] + ([] if pn.slopes(note) else ["no slopes"]),      # only then: older marks have no such entry
+                                      note=[[float(x) for x in note["up"]], pn.top_chamfer(note, profile)[0], [e for e in note.get("exceptions", []) if e.get("rule") in ("bed", "bore", "slope")]] + ([] if pn.slopes(note) else ["no slopes"]) + ([pn.pads(note), profile["wall"], profile["layer_height"]] if pn.pads(note) else []),      # only then: older marks have no such entry
                                       printer=[profile["chamfer"], {k: v for k, v in profile["teardrop"].items() if not k.startswith("_")}] + ([profile["slope"]] if "slope" in profile else []))))
 
 
@@ -142,7 +143,7 @@ def allow(found, own):
     """a check's findings without the faults a person chose by switching a feature off"""
     if not own or not own["off"]: return found
     def chosen(f):
-        role = "points" if f["rule"] == "bore" and "has no point" in f["text"] else "bottom" if f["rule"] == "bed" and "sharp" in f["text"] else None
+        role = "pads" if f["rule"] == "pad" and "isn't cut" in f["text"] else "points" if f["rule"] == "bore" and "has no point" in f["text"] else "bottom" if f["rule"] == "bed" and "sharp" in f["text"] else None
         return role is not None and f.get("at") and pr.is_off(own["off"], role, f["at"])
     return {k: [f for f in v if not chosen(f)] for k, v in found.items()}
 
@@ -179,6 +180,26 @@ def _points_sketch(body, label, group):
             for k, v, axis in (("DistanceX", x, -2), ("DistanceY", y, -1)): sk.addConstraint(C("PointOnObject", g[0], 1, axis) if abs(v) < 1e-7 else C(k, -1, 1, g[0], 1, v))
         sk.addConstraint(C("Vertical", g[0], 1, g[1], 2)); sk.addConstraint(C("DistanceY", g[0], 1, g[1], 2, h)); sk.addConstraint(C("Distance", g[0], r))
         sk.addConstraint(C("Equal", g[0], g[3])); sk.addConstraint(C("Perpendicular", g[0], g[1])); sk.addConstraint(C("Perpendicular", g[2], g[3]))
+    sk.Visibility = False; return sk
+
+
+def _pad_sketch(body, label, q):
+    """a recess's outline, looking into its face: a circle, or with a shallow point one arc and its two flanks. A ring's: the V, beside the line it turns about"""
+    C = Sketcher.Constraint; sk = _new(body, "Sketcher::SketchObject", label + " sketch"); sk.MapMode = "Deactivated"; up = q["up"]; r = q["r"]
+    if q["kind"] == "ring":
+        u = pd._across(up, V(0, 0, 1)); sk.Placement = FreeCAD.Placement(q["at"], FreeCAD.Rotation(u, up, u.cross(up), "ZXY")); P = [V(x, y) for x, y in pd._profile(q)]
+        g = [sk.addGeometry(Part.LineSegment(P[i], P[(i + 1) % 3]), False) for i in range(3)]
+        for i in range(3): sk.addConstraint(C("Coincident", g[i], 2, g[(i + 1) % 3], 1))
+        for end in (1, 2): sk.addConstraint(C("PointOnObject", g[0], end, -1))
+        sk.addConstraint(C("DistanceX", -1, 1, g[0], 1, r)); sk.addConstraint(C("Perpendicular", g[1], g[2])); sk.addConstraint(C("Equal", g[1], g[2])); sk.addConstraint(C("DistanceY", -1, 1, g[1], 2, q["deep"]))
+    else:
+        sk.Placement = FreeCAD.Placement(q["at"], FreeCAD.Rotation(up.cross(q["n"]), up, q["n"], "ZXY")); round_ = Part.Circle(V(), V(0, 0, 1), r)
+        if q["apex"]:
+            h = r + q["apex"]; b = math.asin(r / h); L, R, T = V(-r * math.cos(b), r * math.sin(b)), V(r * math.cos(b), r * math.sin(b)), V(0, h)      # b: how high the flanks touch the circle
+            a = sk.addGeometry(Part.ArcOfCircle(round_, math.pi - b, 2 * math.pi + b), False); f1 = sk.addGeometry(Part.LineSegment(R, T), False); f2 = sk.addGeometry(Part.LineSegment(T, L), False)
+            sk.addConstraint(C("Coincident", f1, 2, f2, 1)); sk.addConstraint(C("Tangent", a, 2, f1, 1)); sk.addConstraint(C("Tangent", f2, 2, a, 1)); sk.addConstraint(C("PointOnObject", f1, 2, -2)); sk.addConstraint(C("DistanceY", -1, 1, f1, 2, h))
+        else: a = sk.addGeometry(round_, False)
+        sk.addConstraint(C("Coincident", a, 3, -1, 1)); sk.addConstraint(C("Radius", a, r))
     sk.Visibility = False; return sk
 
 
@@ -230,6 +251,14 @@ def _sound(body, last):
 def _add(body, work, up, sizes):
     """the features for a plan; -> ([(feature, role, places, lines)], how many edges stayed sharp)"""
     doc = body.Document; back = body.Placement.inverse(); L = back.multVec; turn = back.Rotation.multVec; made, every = [], []
+    for kind, name in (("ring", "Pad ring"), ("recess", pr.ROLES["pads"])):
+        for i, q in enumerate((q for q in work["pads"] if q["kind"] == kind), 1):
+            label = name + (f" {i}" if i > 1 else ""); v = _solid(_steps(body)[-1].Shape).Volume; sk = _pad_sketch(body, label, dict(q, at=L(q["at"]), n=turn(q["n"]), up=turn(q["up"])))
+            f = _new(body, "PartDesign::Groove" if kind == "ring" else "PartDesign::Pocket", label); f.Profile = sk
+            if kind == "ring": f.ReferenceAxis = (sk, ["V_Axis"]); f.Angle = 360
+            else: f.Type = "Length"; f.Length = q["deep"]
+            doc.recompute(); made += [(sk, "sketch", [], []), (f, "pads", [[round(x, 4) for x in q["at"]]], [])]
+            if not f.isValid() or len(f.Shape.Solids) != 1 or f.Shape.Volume >= v: raise Refused(f"FreeCAD can't cut {label}: {f.getStatusString()}. Nothing was changed.")
     groups = {}
     for q in work["points"]:
         q = dict(q, start=L(q["start"]), axis=turn(q["axis"]), up=turn(up))

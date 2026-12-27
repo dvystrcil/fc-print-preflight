@@ -15,14 +15,14 @@ model the part, run the check. Every size comes from your printer's own data fil
 Do these in order. Each step can make the next one unnecessary.
 
 1. **Position the part for strength**, with its loads ([rule 1](#1-choose-the-print-direction-first)). Many overhangs go away here.
-2. **Then the treatments, in that position only:** points on lying holes ([rule 4](#4-bores-never-assume-one-prints-round)), slopes under
+2. **Then the treatments, in that position only:** places for pads, when you ask for them ([rule 6](#6-clearances-and-fits)), points on lying holes ([rule 4](#4-bores-never-assume-one-prints-round)), slopes under
    what still hangs ([rule 9](#9-overhangs-build-up-first-break-off-support-last)), then the chamfers
    ([rule 2](#2-first-layer-edges-one-small-chamfer) and [rule 3](#3-top-edges)). A screw head's recess needs a floor that closes in
    steps, not a slope.
 3. **Look again at what still hangs**, or was left as it is because the space must stay free. If nothing hangs, you are done.
 4. **Only then think about supports** ([rule 9](#9-overhangs-build-up-first-break-off-support-last)): one you draw, or your slicer's.
 
-[Print Preflight](README.md) suggests the position in step 1, and does the pointed reliefs, slopes and chamfers of step 2 in this
+[Print Preflight](README.md) suggests the position in step 1, and does the places for pads, pointed reliefs, slopes and chamfers of step 2 in this
 order. Slopes come before chamfers because a slope makes new edges, and changes old ones.
 
 ## 1. Choose the print direction first
@@ -140,6 +140,23 @@ A nozzle lays lines of a fixed width. A wall between two whole counts gets gaps 
 - Cut a clearance only where something moves. Clearing all round for a motion that goes one way wastes the wall.
 - After you add a clearance, measure the wall that is left (rule 5).
 
+### Stick-on pads and feet
+
+**A place for a pad is optional.** A pad also holds on a plain flat face. Ask for a place when the pad's position matters, or when it gets
+pushed sideways. The shape of the place depends on where its face is in the print:
+
+| The pad's face | What it gets | Why |
+|---|---|---|
+| Beside the bed, or looking up | A recess: 0.8 wider than the pad, and about 0.6 of its height deep. Beside the bed it gets the shallow point of rule 4 | It closes like a lying bore |
+| On the bed | **No recess.** A V-shaped ring round the pad's place, 45° on both sides. The pad sits on the face inside it | The whole roof of a recess would be a bridge. The ring closes by itself |
+| Hanging over the bed | Nothing. Stick the pad on the face as it is, or turn the part | A recess there would print in mid-air |
+
+- Add the pads to the About Your Part file (rule 8). **Add Printing Treatments** and **Export for Printing** then cut the places, so your drawing stays clean.
+- A place that is too near an edge, a hole or another pad, or too thin behind, isn't cut. Print Check says why.
+- Keep the part steady. Print Check warns when the part's own weight lies outside its pads. It doesn't know what the part carries: put the pads far
+  enough out for that too.
+- **What was printed:** recesses of 8.5 x 1.0 for pads of 7.7 x 1.7, on a leg that prints on its side. The ring hasn't been printed yet.
+
 ## 7. Inside corners
 
 A sharp inside corner is where a crack starts.
@@ -168,6 +185,8 @@ It says how the part will be printed and used, because the geometry can't. It is
 - `stretch`: the direction from rule 1. A stretch within 45° of `up` fails, unless `"accepted"` says why it holds.
 - `loads` and `fits` can be a sentence when there are none: `"none: a cover, nothing pushes on it"`.
 - `slopes`, only to turn them off: `false` adds no slopes under what hangs (rule 9). Without it, they are added.
+- `pads`, only when you want places for stick-on pads (rule 6): `[{"what": "silicone feet", "diameter": 7.7, "height": 1.7, "at": [[12, 12, 0], [48, 12, 0]]}]`.
+  `at` is the middle of each pad, on the face it sticks to, in the part file's own axes.
 - `top_chamfer`: `"none"`, or `"printer"` or `"bed"` for a chamfer on the top edges (rule 3). Without it, they get none. Files made before
   Print Preflight 0.2.0 meant `"printer"` when they left it out, so Print Check mentions it until you choose.
 - `exceptions`: `rule` is `bed`, `bore`, `slope`, `wall`, `layer` or `air`; `at` is the place the check printed (for `slope`, the
