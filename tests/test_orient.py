@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # orient.py: which way up to print a part. Plain python: shapes are triangle lists. python3 tests/test_orient.py
-import os, sys, unittest
+import math, os, random, sys, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from print_preflight.chain import orient
+from print_preflight.chain import orient, printnote as pn
 
 
 def prism(poly, x0, x1):
@@ -25,6 +25,8 @@ def box(x, y, z): return prism([[(0, 0), (y, 0), (y, z), (0, z)]], 0, x)
 # a wall hook: a back plate (z), an arm (y) and a lip, 16 wide in x
 HOOK = prism([[(0, 0), (6, 0), (6, 6), (0, 6)], [(0, 6), (6, 6), (6, 50), (0, 50)], [(6, 0), (24, 0), (24, 6), (6, 6)],
               [(24, 0), (30, 0), (30, 6), (24, 6)], [(24, 6), (30, 6), (30, 16), (24, 16)]], 0, 16)
+# a hanging hoop's outline, 146 x 250: its corners are cut, so it fits a 235 bed from corner to corner, and a 146 x 250 rectangle doesn't
+HOOP = [(0, 0), (30, 0), (146, 100), (146, 150), (30, 250), (0, 250)]
 X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
 
 
@@ -56,6 +58,25 @@ class Orient(unittest.TestCase):
     def test_too_big_for_the_bed_comes_last(self):
         r = orient.rank(box(320, 40, 4), bed=(220, 220)); self.assertFalse(r[0]["fits"]); self.assertTrue(orient.rank(box(100, 40, 4), bed=(220, 220))[0]["fits"])
         self.assertTrue(orient.rank(box(280, 5, 4), bed=(220, 220))[0]["fits"])          # from corner to corner
+
+    def test_the_outline_counts_not_the_box_round_it(self):
+        r = orient.rank(prism([HOOP], 0, 8), bed=(235, 235)); flat = [o for o in r if along(o["up"], X)]; self.assertEqual([o["fits"] for o in flat], [True, True]); self.assertEqual(orient.too_big(r, flat[0]), "")
+        self.assertFalse(next(o for o in orient.rank(box(146, 250, 8), bed=(235, 235)) if along(o["up"], Z))["fits"])
+
+    def test_how_a_part_lies_on_the_bed(self):
+        """straight when that fits; else turned the way that leaves the most room, counter-clockwise; None when no way fits"""
+        self.assertEqual(orient.lie([(0, 0), (200, 0), (200, 100), (0, 100)], (220, 220))[0], 0); self.assertIsNone(orient.lie([(0, 0), (146, 0), (146, 250), (0, 250)], (235, 235)))
+        way = lambda P: orient.lie(P, (235, 235))[0]; lean = [(0, 0), (30, 0), (146, 116), (146, 250), (116, 250), (0, 134)]; other = [(-x, y) for x, y in lean]
+        self.assertEqual((way(lean) + way(other)) % 90, 0); self.assertNotEqual(way(lean), way(other))      # its mirror image turns the other way (a quarter turn more is the same on a square bed)
+
+    def test_no_rectangle_that_fits_is_missed(self):
+        """one that fits by a hair too, however it lies in the drawing: as good as printnote.bed_turn(), which knows rectangles only"""
+        r = random.Random(2); n = 0
+        for _ in range(400):
+            bed = r.choice(([220, 220], [300, 210])); a = math.radians(r.uniform(0, 180)); x, y = r.uniform(200, 312), r.uniform(0.1, 60); fits = pn.bed_turn(x, y, bed) is not None; n += fits
+            P = [(u * math.cos(a) - v * math.sin(a), u * math.sin(a) + v * math.cos(a)) for u, v in ((0, 0), (x, 0), (x, y), (0, y))]; got = orient.lie(P, bed); self.assertEqual(got is not None, fits, (x, y, bed, a))
+            if got: _, c, s, x0, x1, y0, y1 = got; self.assertTrue(all(x0 - 1e-6 <= c * u - s * v <= x1 + 1e-6 and y0 - 1e-6 <= s * u + c * v <= y1 + 1e-6 for u, v in P)); self.assertTrue(x1 - x0 <= bed[0] + 2e-3 and y1 - y0 <= bed[1] + 2e-3)
+        self.assertTrue(50 < n < 350, n)
 
     def test_the_height_counts_when_it_is_known(self):
         up = lambda **k: next(o for o in orient.rank(box(60, 40, 250), bed=(220, 220), **k) if o["up"][2] > 0.9)

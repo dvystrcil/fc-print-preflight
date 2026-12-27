@@ -7,7 +7,7 @@ know these entries should load the shapes alone, those of a second plate beside 
 import json, math, struct, zipfile
 from xml.sax.saxutils import escape, quoteattr
 
-from .orient import _hull
+from .orient import lie
 
 GAP = 5.0                        # mm between two parts
 STEP = 1.2                       # from one plate to the next, in beds: OrcaSlicer's own (PartPlate.cpp, LOGICAL_PART_PLATE_GAP)
@@ -52,17 +52,11 @@ def _places(sizes, bed):
 
 
 def _lie(pts, bed):
-    """(cos, sin, low x, high x, low y, high y): how a part lies on the bed. Straight, unless it fits only turned: then the way that leaves the most room"""
-    P = _hull((x, y) for x, y, _ in pts)
-    def way(deg):
-        c, s = (round(f(math.radians(deg)), 9) for f in (math.cos, math.sin)); X, Y = [c * x - s * y for x, y in P], [s * x + c * y for x, y in P]
-        return c, s, min(X), max(X), min(Y), max(Y)
-    fits = lambda w: _fits([_size(w)], bed); as_is = way(0)
-    if fits(as_is): return as_is
-    best = min(map(way, range(1, 180)), key=lambda w: max(a / b for a, b in zip(_size(w), bed))); return best if fits(best) else as_is
+    """orient.lie() without its degrees; straight when it fits no way"""
+    P = [(x, y) for x, y, _ in pts]; X, Y = zip(*P); return (lie(P, bed) or (0, 1.0, 0.0, min(X), max(X), min(Y), max(Y)))[1:]
 
 
-def _size(lie): return lie[3] - lie[2], lie[5] - lie[4]
+def _size(way): return way[3] - way[2], way[5] - way[4]
 
 
 def _fits(sizes, bed):
@@ -72,7 +66,7 @@ def _fits(sizes, bed):
 
 def too_big(paths, bed):
     """which of these STLs don't fit on the bed, not even alone and turned"""
-    bad = {p for p in set(paths) if not _fits([_size(_lie(_stl(p)[0], bed))], bed)}; return [i for i, p in enumerate(paths) if p in bad]
+    bad = {p for p in set(paths) if not lie([q[:2] for q in _stl(p)[0]], bed)}; return [i for i, p in enumerate(paths) if p in bad]
 
 
 def _plates(sizes, bed):

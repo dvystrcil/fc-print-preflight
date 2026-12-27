@@ -86,16 +86,33 @@ def _side(u):
     a = _cross(u, (1, 0, 0) if abs(u[0]) < 0.9 else (0, 1, 0)); a = pn._vec(a); return a, _cross(u, a)
 
 
-def _box(P):
-    """the smallest rectangle round the points: (short, long)"""
-    best = None; H = _hull(P)
+def _boxed(H):
+    """the smallest rectangle round a hull: (along one of its edges, across it, how many degrees that edge leans)"""
+    best = None
     for (x0, y0), (x1, y1) in zip(H, H[1:] + H[:1]):
         L = math.hypot(x1 - x0, y1 - y0)
         if L < 1e-9: continue
         c, s = (x1 - x0) / L, (y1 - y0) / L; A = [x * c + y * s for x, y in H]; B = [y * c - x * s for x, y in H]
-        r = tuple(sorted((max(A) - min(A), max(B) - min(B))))
+        r = (max(A) - min(A), max(B) - min(B), math.degrees(math.atan2(s, c)))
         if best is None or r[0] * r[1] < best[0] * best[1]: best = r
-    return best or (0.0, 0.0)
+    return best or (0.0, 0.0, 0.0)
+
+
+def lie(points, bed):
+    """how a part lies on the bed, from its (x, y) points: (degrees counter-clockwise, their cos, their sin, low x, high x, low y, high y), or None when it
+    fits no way. Straight when that fits; else turned the way that leaves the most room. The one answer for the 3MF, the check and the drawn bed.
+    It is the outline that counts: a part can fit from corner to corner where the box round it doesn't"""
+    H = _hull(points)
+    def way(deg):
+        c, s = (round(f(math.radians(deg)), 9) for f in (math.cos, math.sin)); A, B = [c * x - s * y for x, y in H], [s * x + c * y for x, y in H]
+        return deg, c, s, min(A), max(A), min(B), max(B)
+    full = lambda w: max((w[4] - w[3]) / bed[0], (w[6] - w[5]) / bed[1]); fits = lambda w: w[4] - w[3] <= bed[0] + 1e-3 and w[6] - w[5] <= bed[1] + 1e-3
+    if fits(way(0)): return way(0)
+    best = min(map(way, range(1, 180)), key=full)
+    if fits(best): return best
+    w, h, lean = _boxed(H); t = pn.bed_turn(w - 1e-3, h - 1e-3, bed)      # by a hair, between two whole degrees: what the smallest box round it needs
+    if t is None: return None
+    best = way((t - lean) % 180); return best if fits(best) else None
 
 
 def crossing(loads, up):
@@ -116,10 +133,10 @@ def measure(tris, up, loads=(), overhang_deg=45.0, bed=None, high=None):
         if max(h) - lo < 0.02: contact -= f; foot += [(_dot(p, a), _dot(p, b)) for p in t]
         elif -f > (flat + 1e-6) * area: overhang += area
     H = _hull([(round(x, 6), round(y, 6)) for x, y in foot]); c = [m / vol for m in mid] if vol else mid; x, y = _dot(c, a), _dot(c, b)
-    stands = len(H) > 2 and all((q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]) >= 0 for p, q in zip(H, H[1:] + H[:1])) and tall <= SLENDER * _box(H)[0]
-    s = _box([(round(_dot(p, a), 4), round(_dot(p, b), 4)) for t in tris for p in t]); low = not high or tall <= high + 0.01
+    stands = len(H) > 2 and all((q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]) >= 0 for p, q in zip(H, H[1:] + H[:1])) and tall <= SLENDER * min(_boxed(H)[:2])
+    low = not high or tall <= high + 0.01
     return dict(up=tuple(u), weakest=weakest, overhang=overhang, contact=contact, height=tall, across=crossing(loads, u), stands=stands, low=low,
-                fits=low and (not bed or pn.bed_turn(s[0] - 0.01, s[1] - 0.01, bed) is not None))
+                fits=low and (not bed or lie([(round(_dot(p, a), 4), round(_dot(p, b), 4)) for t in tris for p in t], bed) is not None))
 
 
 def candidates(tris, most=12):
