@@ -105,6 +105,13 @@ WORDS = dict(
           (rf"about {_N} thick: (\d+) lines and {_N} of filler\. Whole lines are (.+)", r"This wall is about \1 mm thick, so \2 printed lines leave a strip of \3 mm between them.", r"Change the wall to a width of whole lines: \4 mm.")),
     layer=((rf"a flat face {_N} above the bed prints at {_N}\. If its height matters, draw it on a whole layer: (.+)", r"This flat face is \1 mm above the bed in your drawing, and will print at \2 mm.", r"If this height has to be exact, change it to \3 mm."),),
     corner=((r"sharp inside corner", "This inside corner is sharp, and a part tends to crack at such a corner first.", "If a load bends the part here, round the corner."),),
+    pad=((r"no place for (.+): too near an edge: (.+) from its middle, and it needs (.+)", r"The place for \1 is too near an edge. The edge is \2 mm from its middle, and it has to be at least \3 mm.", "Move the place in your .print.json file, or use a smaller pad."),
+         (r"no place for (.+): too near another pad", r"Two places for \1 are too close together.", "Move one of them in your .print.json file."),
+         (r"no place for (.+): too thin there: it needs (.+) of plastic behind the face", r"Your part is too thin for \1 here. It needs \2 mm of plastic behind this face.", "Move the place in your .print.json file, or make the part thicker here."),
+         (r"no place for (.+): the place isn't on a flat face", r"The place for \1 isn't on a flat face.", "Correct the place in your .print.json file. It is the middle of the pad, on the face it sticks to."),
+         (r"no place for (.+): its face hangs over the bed, .+", r"The place for \1 is on a face that hangs over the bed, so a recess would print in mid-air.", "Stick the pad on the face as it is, or choose another print position."),
+         (r"no place for (.+): it isn't cut yet", r"The place for \1 isn't in your part yet.", "Open the Add Printing Treatments panel, or click Export for Printing. Both add it."),
+         (r"the part can tip over: its middle of mass is outside its (\d+) pads", r"Your part can tip over, because its weight isn't above the area between its \1 pads.", "Move the pads further out in your .print.json file.")),
     turn=((r"(.+) mm fits the (.+) bed only when turned about (\d+) degrees", r"Your part is \1 mm, and fits on the \2 mm bed only when it is turned about \3 degrees.", "The 3MF gets it turned already. If you open the STL instead, turn it counter-clockwise in your slicer."),),
     size=((r"(.+) mm on the bed, and the bed is (.+)", r"Your part takes up \1 mm on the bed, and the bed is \2 mm.", "Choose another print position in the About Your Part panel, or print the part in pieces."),
           (r"(.+) mm high as printed, and the printer prints (.+) mm high", r"Your part is \1 mm high in this print position, and your printer prints up to \2 mm high.", "Choose another print position in the About Your Part panel, or print the part in pieces.")),
@@ -145,6 +152,7 @@ def gap(text):
         if m(": `clearance`"): return "missing", field, f"{m(': `clearance`')}: how much room does it have, in mm? A press fit is below 0."
         if m(": `why`"): return "missing", field, f"{m(': `why`')}: why that much room? Example: \"it slides in\"."
         return "missing", field, "A fit has no name. Write what goes in or on the part." if "no `what`" in rest else FITS
+    if field == "pads": return "missing", FIELDS[4], "The pads in your .print.json file aren't complete. Each one needs a name, a diameter, a height and its places."
     if field == "top_chamfer": return "missing", FIELDS[3], "Top Edges: choose a size in the panel."
     if field == "support": return "missing", FIELDS[4], 'The support choice in your .print.json file isn\'t a known one. Write "slicer", or take the line out.'
     if field == "slopes": return "missing", FIELDS[4], 'The slopes line in your .print.json file isn\'t a known one. Write false, or take the line out.'

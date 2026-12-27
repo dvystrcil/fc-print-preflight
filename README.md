@@ -105,6 +105,19 @@ wide as the part that hangs. Then no support is needed there. The slope is only 
 - Or add an exception to the About Your Part file, with the front edge of the overhang as the place:
   `{"rule": "slope", "at": [13, 20, 25], "why": "a lead runs here"}`.
 
+**Places for stick-on pads and feet** are optional, and there is no form for them yet. To get them, add a line to your About Your Part file
+(`<project>.print.json`), with the middle of each pad in your project's own millimetres:
+
+```json
+"pads": [{"what": "silicone feet", "diameter": 7.7, "height": 1.7, "at": [[12, 12, 0], [48, 12, 0], [12, 38, 0], [48, 38, 0]]}]
+```
+
+- On a face beside the bed or on top, the pad gets a shallow recess. On the bed side it gets a thin V-shaped ring that marks its place, because
+  the roof of a recess there would print in mid-air. [Rule 6](PRINT-RULES.md#6-clearances-and-fits) says why.
+- **Export for Printing** cuts them into the files. **Add Printing Treatments** adds them to your project as *Pad recess* and *Pad ring*, and you can switch each one off.
+- If a pad doesn't fit somewhere, that place stays as you drew it, and **Print Check** says why. It also warns when your part could tip over its pads.
+- **Not tried yet:** a printed ring. Recesses of this size were printed, and hold their pads.
+
 **If something still hangs after that,** **Print Check** asks one more question below its list. Change the drawing if you can. If that place must
 stay as it is, choose *Use my slicer's supports*. Then a place that starts in mid-air doesn't stop the export any more, and
 **Export for Printing** reminds you to turn on supports in your slicer. If nothing hangs, there is no question, and the choice does nothing.

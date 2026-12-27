@@ -3,7 +3,7 @@
 #
 #   1 rebuild   open the project, rebuild every feature from its sketches; stop at one with an error
 #   2 note      read each part's About Your Part file, .print.json (print direction, loads, fits, exceptions)
-#   3 prepare   add the points on lying bores (teardrop.py), slopes under what hangs (slope.py) and the print chamfers
+#   3 prepare   cut the places for pads the note asks for (pads.py), add the points on lying bores (teardrop.py), slopes under what hangs (slope.py) and the print chamfers
 #               (printchamfer.py): prepare.py. A project
 #               that carries them as features (treatment.py) gives the same part: they are worked out afresh, unless a
 #               person switched one off, changed or moved it. Then the project is right, and the receipt says so
@@ -81,7 +81,7 @@ def one(o, history, label, note, profile, out, name, own=None):
         r["warns"] += [_f("treatment", t) for t in own["said"]]
         if own["off_names"]: r["prepared"]["off"] = own["off_names"]
     if "top_chamfer" not in note and not pn.problems(note) and "by_hand" not in r["prepared"]: r["warns"].append(_f("treatment", "the About Your Part file says nothing about top chamfers, so the part gets none. Before version 0.2.0 it got the printer's size"))
-    got = tr.allow(pk.check(new, note, profile), own); r["fails"] += got["fails"]; r["warns"] += got["warns"]
+    got = tr.allow(pk.check(new, note, profile, work.get("no_place")), own); r["fails"] += got["fails"]; r["warns"] += got["warns"]
     r["warns"] += [f for f in layers.check(new, up, profile) if not pn.excepted(note, f["rule"], f["at"])]
     for f in r["warns"]:                                          # why nothing was built up to it
         q = min((q for q in work.get("left", []) if f["rule"] == "air" and V(*q["at"]).distanceToPoint(V(*f["at"])) < q["far"] + 2), key=lambda q: V(*q["at"]).distanceToPoint(V(*f["at"])), default=None)
