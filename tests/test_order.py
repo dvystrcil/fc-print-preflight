@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Do the treatments run in the order of the print rules (vt350's PRINT-RULES.md, "The order"): points, slopes, chamfers? Plain python3: prepare.plan() runs for real,
+# Do the treatments run in the order of the print rules (PRINT-RULES.md, "The order"): points, slopes, chamfers? Plain python3: prepare.plan() runs for real,
 # with a stand-in for each treatment that writes down when it was called, and on which shape. So it runs in CI, without FreeCAD.
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
@@ -28,6 +28,10 @@ PROFILE = dict(layer_height=0.2, wall=dict(line_outer=0.42, line_inner=0.45, min
 class Order(unittest.TestCase):
     def test_points_then_slopes_then_chamfers_each_on_what_the_last_one_made(self):
         ran.clear(); made = prepare.plan([], None, {}, PROFILE)[0]; self.assertEqual(ran, ORDER); self.assertEqual(made, ORDER)
+
+    def test_the_rules_name_them_in_this_order(self):
+        with open(os.path.join(HERE, "../PRINT-RULES.md"), encoding="utf-8") as f: step = f.read().split("## The order")[1].split("\n2. ")[1].split("\n3. ")[0]
+        at = [step.index(w) for w in ("points on lying holes", "slopes under", "then the chamfers")]; self.assertEqual(at, sorted(at))
 
 
 if __name__ == "__main__": unittest.main()

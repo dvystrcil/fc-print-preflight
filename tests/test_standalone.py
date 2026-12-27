@@ -78,11 +78,20 @@ class Standalone(unittest.TestCase):
         """so it can't need another of ours"""
         for m in SHARED: self.assertEqual([x for x in imports(os.path.join(CHAIN, m + ".py")) if x[0]], [], m)
 
-    def test_the_readme_and_the_package_file_need_no_checkout(self):
-        for n in ("README.md", "package.xml"):
+    def test_the_docs_and_the_package_file_need_no_checkout(self):
+        for n in ("README.md", "PRINT-RULES.md", "WORKED-EXAMPLE.md", "AGENTS.md", "package.xml"):
             for link in re.findall(r"\]\(([^)#\s]+)|file=\"([^\"]+)\"|<icon>([^<]+)", open(os.path.join(WB, n), encoding="utf-8").read()):
                 link = next(x for x in link if x)
                 if not link.startswith("http"): self.assertTrue(os.path.realpath(os.path.join(WB, link)).startswith(os.path.realpath(WB)) and os.path.exists(os.path.join(WB, link)), f"{n}: {link}")
+
+    def test_a_link_to_a_heading_of_the_rules_finds_it(self):
+        """a rule that gets a new number or name breaks the links to it"""
+        with open(os.path.join(WB, "PRINT-RULES.md"), encoding="utf-8") as f: text = f.read()
+        there = {re.sub(r"[^\w\- ]", "", h.lower()).replace(" ", "-") for h in re.findall(r"^#+ (.+)$", text, re.M)}
+        asked = set(re.findall(r"\]\(#([^)]+)\)", text))
+        for n in ("README.md", "AGENTS.md", "WORKED-EXAMPLE.md"):
+            with open(os.path.join(WB, n), encoding="utf-8") as f: asked |= set(re.findall(r"PRINT-RULES\.md#([^)\s]+)", f.read()))
+        self.assertGreater(len(asked), 4); self.assertEqual(asked - there, set())
 
 
 if __name__ == "__main__":

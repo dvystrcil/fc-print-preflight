@@ -8,8 +8,8 @@ Print Preflight is a FreeCAD workbench. `README.md` says what it does and how to
 - `print_preflight/chain/`: the checks and treatments. They work without the window too.
 - `partchain.sh`, `printcheck.sh`: the same checks from a terminal.
 - `example/`: a hook to try it on. `tests/`: the tests.
-- [The print rules](https://github.com/dvystrcil/vt350/blob/main/platform/freecad/PRINT-RULES.md) are in the vt350 repository. Change a rule there first,
-  then the code here.
+- [The print rules](PRINT-RULES.md) say how to shape a part, for people and for any AI tool. Change a rule and
+  the code that follows it in the same pull request. [A finished part](WORKED-EXAMPLE.md) shows them in use.
 
 ## Tests
 
