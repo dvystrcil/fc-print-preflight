@@ -155,7 +155,8 @@ pushed sideways. The shape of the place depends on where its face is in the prin
 - A place that is too near an edge, a hole or another pad, or too thin behind, isn't cut. Print Check says why.
 - Keep the part steady. Print Check warns when the part's own weight lies outside its pads. It doesn't know what the part carries: put the pads far
   enough out for that too.
-- **What was printed:** recesses of 8.5 x 1.0 for pads of 7.7 x 1.7, on a leg that prints on its side. The ring hasn't been printed yet.
+- **What was printed:** recesses of 8.5 x 1.0 for pads of 7.7 x 1.7, on a leg that prints on its side and on a test block. The block had a ring
+  on its bed face too, for the same pad and 0.6 deep: it came out open all the way round and easy to see (2026-12-27).
 
 ## 7. Inside corners
 
