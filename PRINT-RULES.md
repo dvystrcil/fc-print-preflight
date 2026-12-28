@@ -221,6 +221,9 @@ used here, none of its geometry):
 - It is a **separate body**. It never touches the part.
 - It stands on a **foot on the bed**, `support.foot_layers` thick and wider than the fins, so it sticks.
 - Its top stops `support.gap_layers` **empty layers** under the part. That gap is what makes it snap off. Count whole layers.
+- Under a **flat underside, close its top**: solid all the way across, or with openings of 1 mm at most. The part's first layer over the gap
+  is laid on it. Over open walls that layer sinks into the hollows, and a free end then curls up. This happened to a hook 4 mm thick on a
+  hollow support. Three arms of that size, printed on closed tops, came out well. Which closed top comes off most easily isn't known yet.
 - Its walls are fins, `support.fin_lines` thick. The UBBI's are one line (0.4). **Slice yours to check:** with classic walls
   and no thin-wall detection, a one-line fin is left out of the print without a warning.
 - It stays `support.side_clear` or more from the part at the sides, and more where there is room (the UBBI has 1.5 mm).
@@ -241,6 +244,7 @@ push on. Push a tube out through the hole above it, with a hex key on its web.
 
 [`builtin_support.py`](https://github.com/dvystrcil/vt350/blob/main/platform/freecad/builtin_support.py) draws all three on a parameter sheet, so they stay editable. Its `check()`
 measures the empty layers, the room at the sides and the way out.
+It leaves their tops open, so draw the closed top yourself when the underside is flat.
 
 Export the part twice: alone, for `printcheck.sh`, and together with its supports, to slice with automatic supports **off**.
 `slice-check.py --max-air 5` counts a strand as held where a fin stands one empty layer under it.
