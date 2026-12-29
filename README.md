@@ -116,7 +116,7 @@ wide as the part that hangs. Then no support is needed there. The slope is only 
   the roof of a recess there would print in mid-air. [Rule 6](PRINT-RULES.md#6-clearances-and-fits) says why.
 - **Export for Printing** cuts them into the files. **Add Printing Treatments** adds them to your project as *Pad recess* and *Pad ring*, and you can switch each one off.
 - If a pad doesn't fit somewhere, that place stays as you drew it, and **Print Check** says why. It also warns when your part could tip over its pads.
-- **Not tried yet:** a printed ring. Recesses of this size were printed, and hold their pads.
+- **Both were printed**, for pads of 7.7 x 1.7: the pad fits its recess, and the ring comes out open and easy to see. Other sizes haven't been tried.
 
 **If something still hangs after that,** **Print Check** asks one more question below its list. Change the drawing if you can. If that place must
 stay as it is, choose *Use my slicer's supports*. Then a place that starts in mid-air doesn't stop the export any more, and
