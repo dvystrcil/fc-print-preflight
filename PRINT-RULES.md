@@ -264,8 +264,19 @@ A tall thin wall sways while it prints, and its top layers miss. A side that lea
 |---|---|
 | Four fins beside a 45° side | 0.06 mm short with a 0.8 mm tip held, and came off clean. 0.03 mm with a 1.2 mm tip nearly fell off by itself |
 | A wall 0.8 thick and 60 high, one fin on each side, teeth 8 mm apart | Printed to the top, and both fins came off clean. The same wall without fins split near the top. A faint line crossed the held wall at one tooth |
+| The same wall, teeth 4 mm apart in the upper half | Better than with 8 mm. Its base had bowed, so the faint line may come from the base lifting, and not only from the wall swaying |
 
-**Not printed yet:** the 4 mm spacing, meant to prevent that line, and any other nozzle, layer height or wall.
+**Not printed yet:** the mouse ears below, and any other nozzle, layer height or wall.
+
+**Hold the base down with mouse ears.** A long narrow foot curls up at its ends, and then everything above it moves. A mouse ear is a disc, one layer
+thick, at each corner of the foot.
+
+- **Leave a gap between the ear and the part: half a line or less.** The ear must not be joined to the part. The gap is small enough for the ear
+  to hold the corner down, and the ear still pinches off by hand. Start with 0.15 mm.
+- **Draw the ears yourself, on the part only.** OrcaSlicer's own *Mouse ear* brim leaves a gap too, but it also puts ears at the foot of each fin,
+  against the part, and they can tie the two together. Set **Brim type** to **No-brim**.
+- **Set *Elephant foot compensation* to 0 when the ears are drawn.** It trims the first layer on both sides of the gap: at 0.1, a gap drawn
+  0.05 wide was 0.25 in the G-code.
 
 [`brace.py`](print_preflight/chain/brace.py) draws the fin for your part, and its `check()` measures every layer. [The README](README.md#fins-that-break-off) shows how to use it.
 
