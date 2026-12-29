@@ -265,7 +265,7 @@ A tall thin wall sways while it prints, and its top layers miss. A side that lea
 | Four fins beside a 45° side | 0.06 mm short with a 0.8 mm tip held, and came off clean. 0.03 mm with a 1.2 mm tip nearly fell off by itself |
 | A wall 0.8 thick and 60 high, one fin on each side, teeth 8 mm apart | Printed to the top, and both fins came off clean. The same wall without fins split near the top. A faint line crossed the held wall at one tooth |
 | The same wall, teeth 4 mm apart in the upper half | Better than with 8 mm. Its base had bowed, so the faint line may come from the base lifting, and not only from the wall swaying |
-| The same again, with mouse ears 0.15 mm from the wall's foot | The mouse ears worked |
+| The same again, with mouse ears 0.15 mm from the wall's foot | The mouse ears worked. The printer stopped just below 50 mm for another reason, so this print doesn't show whether the faint line is gone |
 
 **Not printed yet:** any other nozzle, layer height or wall.
 
