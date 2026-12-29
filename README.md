@@ -170,6 +170,34 @@ Keep each part in a project of its own, and link the parts into an assembly (`Ap
   The part's own STL isn't turned: if you open that one, turn it yourself.
 - One slicer setting counts for the whole 3MF: when one part needs the slicer's supports, OrcaSlicer turns them on for all of them.
 
+### Fins that break off
+
+A tall thin wall sways while it prints. Fins beside it can hold it, and break off after the print. There is no button for them yet: you add them
+from FreeCAD's Python console. [Rule 9](PRINT-RULES.md#fins-with-teeth-for-a-tall-thin-wall-or-a-side-that-leans-out) says when to use them, and what has been printed.
+
+> **Before you slice:** in OrcaSlicer, set **Slice gap closing radius** to **0.01**. At its own 0.049 every tooth is welded to your part.
+
+1. Turn the part the way it will print, and select it.
+2. Paste this in the Python console. Change `at` to a point at the foot of the wall, and `out` to the direction away from it:
+
+```python
+import MeshPart, Part
+from print_preflight import printer
+from print_preflight.chain import brace
+profile = printer.profile(printer.START)            # the usual numbers for a 0.4 mm nozzle and 0.2 mm layers
+part = Gui.Selection.getSelection()[0].Shape
+fins = [brace.fin(part, App.Vector(12, 0, 0), App.Vector(0, 1, 0), profile),
+        brace.fin(part, App.Vector(-12, 0, 0), App.Vector(0, -1, 0), profile)]
+print(brace.check(part, fins, profile) or "the fins are good")
+both = brace.together(part, fins); Part.show(both, "Part with fins")
+MeshPart.meshFromShape(Shape=both, LinearDeflection=0.02, AngularDeflection=0.1).write(App.getUserAppDataDir() + "part-with-fins.stl")
+print("saved in", App.getUserAppDataDir())
+```
+
+3. Open that file in your slicer, and turn automatic supports off.
+
+If a fin can't work in a place, it says why.
+
 ## Without the window
 
 `partchain.sh` sends a project through the same chain from a terminal, and `printcheck.sh` checks a finished STEP. They find

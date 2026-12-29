@@ -6,7 +6,7 @@ model the part, run the check. Every size comes from your printer's own data fil
 - **Your printer's numbers** are in one JSON file, the *print profile*. Print Preflight
   makes it from its **Printer Settings** panel, or with `print_preflight/printer.py`. [The VT350's](https://github.com/dvystrcil/vt350/blob/main/cad/data/print-profile.json) is an example.
 - **The helpers** are FreeCAD Python: [`printchamfer.py`](print_preflight/chain/printchamfer.py),
-  [`teardrop.py`](print_preflight/chain/teardrop.py) and [`floating.py`](print_preflight/chain/floating.py) here, and
+  [`teardrop.py`](print_preflight/chain/teardrop.py), [`floating.py`](print_preflight/chain/floating.py) and [`brace.py`](print_preflight/chain/brace.py) here, and
   [`builtin_support.py`](https://github.com/dvystrcil/vt350/blob/main/platform/freecad/builtin_support.py) in the vt350 repository.
 - **The check** is one command, [`printcheck.sh`](printcheck.sh) (rule 10).
 
@@ -238,7 +238,7 @@ used here, none of its geometry):
 | The small end of a finger or a lug | A small hollow cube | `cube` |
 | A ledge or a floor inside a hole that opens on the bed | A tube with a web across it | `tube` |
 
-A single straight fin falls over. Always join two or more.
+A single straight fin falls over. Join two or more, or give it a round base, as below.
 
 **How it comes out:** by finger, or with small needle-nose pliers. Leave a straight way out, and something to grip or to
 push on. Push a tube out through the hole above it, with a hex key on its web.
@@ -246,6 +246,47 @@ push on. Push a tube out through the hole above it, with a hex key on its web.
 [`builtin_support.py`](https://github.com/dvystrcil/vt350/blob/main/platform/freecad/builtin_support.py) draws all three on a parameter sheet, so they stay editable. Its `check()`
 measures the empty layers, the room at the sides and the way out.
 It leaves their tops open, so draw the closed top yourself when the underside is flat.
+
+### Fins with teeth: for a tall thin wall, or a side that leans out
+
+A tall thin wall sways while it prints, and its top layers miss. A side that leans out at 45° may need a hold too. Here the support stands
+**beside** the part, and small teeth hold on to it. Don't use one where a build-up can stay (step 2 above).
+
+> **Before you slice:** in OrcaSlicer, set **Slice gap closing radius** to **0.01**. At its own 0.049 the slicer closes the gap, and every tooth is
+> welded to the part. Another slicer may have the same setting under another name.
+
+- **The fin** is four lines thick, stays 1 mm from the part, and gets less deep towards its top. A round base, 16 mm across, keeps it standing.
+- **A tooth belongs to the fin's own outline** and gets narrower towards the part: two lines at its tip. So it breaks at the part. A tab
+  that runs into the part, or a single line laid against it, breaks at the fin and leaves a stub on the part.
+- **Only its top layer comes near**, and stops **0.06 mm** short. The layers below stay 0.35 mm or more away from an upright wall.
+- **The seam goes on the fin's outer edge.** A small groove there draws it. Without it, seams landed on the teeth. Look at the seams
+  in the slicer's preview, and keep the part's own seam away from the fins too.
+- **Teeth stand 8 mm apart, and 4 mm in the upper half**, where the wall sways most.
+
+**What was printed** (one printer, 0.4 mm nozzle, 0.2 mm layers):
+
+| Print | Result |
+|---|---|
+| Four fins beside a 45° side | 0.06 mm short with a 0.8 mm tip held, and came off clean. 0.03 mm with a 1.2 mm tip nearly fell off by itself |
+| A wall 0.8 thick and 60 high, one fin on each side, teeth 8 mm apart | Printed to the top, and both fins came off clean. The same wall without fins split near the top. A faint line crossed the held wall at one tooth |
+| The same wall, teeth 4 mm apart in the upper half | Better than with 8 mm. Its base had bowed, so the faint line may come from the base lifting, and not only from the wall swaying |
+| The same again, with mouse ears 0.15 mm from the wall's foot | The mouse ears worked. The printer stopped just below 50 mm for another reason, so this print doesn't show whether the faint line is gone |
+
+**Not printed yet:** any other nozzle, layer height or wall.
+
+**Hold the base down with mouse ears.** A long narrow foot curls up at its ends, and then everything above it moves. A mouse ear is a disc, one layer
+thick, at each corner of the foot.
+
+- **Leave a gap between the ear and the part: half a line or less.** The ear must not be joined to the part. The gap is small enough for the ear
+  to hold the corner down, and the ear still pinches off by hand. 0.15 mm worked.
+- **Draw the ears yourself, on the part only.** OrcaSlicer's own *Mouse ear* brim leaves a gap too, but it also puts ears at the foot of each fin,
+  against the part, and they can tie the two together. Set **Brim type** to **No-brim**.
+- **Set *Elephant foot compensation* to 0 when the ears are drawn.** It trims the first layer on both sides of the gap: at 0.1, a gap drawn
+  0.05 wide was 0.25 in the G-code.
+
+[`brace.py`](print_preflight/chain/brace.py) draws the fin for your part, and its `check()` measures every layer. [The README](README.md#fins-that-break-off) shows how to use it.
+
+### Export and slice
 
 Export the part twice: alone, for `printcheck.sh`, and together with its supports, to slice with automatic supports **off**.
 `slice-check.py --max-air 5` counts a strand as held where a fin stands one empty layer under it.
