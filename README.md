@@ -198,6 +198,30 @@ print("saved in", App.getUserAppDataDir())
 
 If a fin can't work in a place, it says why.
 
+### Supports that break off
+
+When a piece of your part starts in the air, and building up to it would get in the way, a small support can stand under it and break off after
+the print. There is no button for it yet: you draw it from FreeCAD's Python console. [Rule 9](PRINT-RULES.md#9-overhangs-build-up-first-break-off-support-last) says
+when to use one, and which of the three shapes fits: `fins`, `cube` or `tube`.
+
+1. Turn the part the way it will print, with its bed side at Z = 0, and select it.
+2. Paste this in the Python console. Change the place (`10, -6`), the height of the underside (`under`) and the size (`w`, `d`):
+
+```python
+from print_preflight import printer
+from print_preflight.chain import builtin_support as bs, paramdoc as pd
+doc = App.ActiveDocument; part = Gui.Selection.getSelection()[0].Shape
+numbers = bs.profile(printer.profile(printer.START))            # the usual numbers for a 0.4 mm nozzle and 0.2 mm layers
+sheet = pd.params(doc, bs.rows(numbers), "Supports")
+leg = bs.support(doc, sheet, "Arm", "fins", 10, -6, under=6, w=4, d=3.4)
+doc.recompute()
+print(bs.check(part, [leg.Shape], numbers, out=(0, -1, 0)) or "the support is good")
+```
+
+3. Export the part and the support together, and turn automatic supports off in your slicer.
+
+`out` is the direction you pull the support out. The sizes stay in the *Supports* sheet, so you can still change them there.
+
 ## Without the window
 
 `partchain.sh` sends a project through the same chain from a terminal, and `printcheck.sh` checks a finished STEP. They find
@@ -219,8 +243,8 @@ makes one, and `--help` shows its options. `partchain.sh --help` says the rest.
 
 ## Where it comes from
 
-Print Preflight was made for the parts of [the VT350](https://github.com/dvystrcil/vt350), a 3D printer. The print rules and the description of
-the print chain are still there, and the links above go to them. `vt350#453` in the code or the history is an issue in that repository.
+Print Preflight was made for the parts of [the VT350](https://github.com/dvystrcil/vt350), a 3D printer. The description of the print chain is still there,
+and the links above go to it. `vt350#453` in the code or the history is an issue in that repository.
 
 ## Change it
 

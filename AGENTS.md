@@ -24,6 +24,7 @@ CI has no FreeCAD, so say in the pull request which of 2 and 3 you ran.
 
 - **The folder stands on its own.** It uses only FreeCAD, Python, numpy and shapely, and nothing outside this folder. `tests/test_standalone.py` checks it.
 - **Five modules in `chain/` are used by other projects by their bare name** (`SHARED` in that test). They import none of the others.
+- **Part scripts in other projects** use `from print_preflight.chain import builtin_support, paramdoc`, with this folder on their path. Keep the names and arguments they use.
 - **One name for each button and panel,** in title case. `tests/test_names.py` keeps old names out.
 - Write what a person reads in plain words, and say what to do next.
 - Get a 3D view with `marks.canvas()`, never with `view.graphicsView()`: FreeCAD can crash later (vt350#491).

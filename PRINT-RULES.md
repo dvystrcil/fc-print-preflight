@@ -7,7 +7,7 @@ model the part, run the check. Every size comes from your printer's own data fil
   makes it from its **Printer Settings** panel, or with `print_preflight/printer.py`. [The VT350's](https://github.com/dvystrcil/vt350/blob/main/cad/data/print-profile.json) is an example.
 - **The helpers** are FreeCAD Python: [`printchamfer.py`](print_preflight/chain/printchamfer.py),
   [`teardrop.py`](print_preflight/chain/teardrop.py), [`floating.py`](print_preflight/chain/floating.py) and [`brace.py`](print_preflight/chain/brace.py) here, and
-  [`builtin_support.py`](https://github.com/dvystrcil/vt350/blob/main/platform/freecad/builtin_support.py) in the vt350 repository.
+  [`builtin_support.py`](print_preflight/chain/builtin_support.py).
 - **The check** is one command, [`printcheck.sh`](printcheck.sh) (rule 10).
 
 ## The order
@@ -243,9 +243,9 @@ A single straight fin falls over. Join two or more, or give it a round base, as 
 **How it comes out:** by finger, or with small needle-nose pliers. Leave a straight way out, and something to grip or to
 push on. Push a tube out through the hole above it, with a hex key on its web.
 
-[`builtin_support.py`](https://github.com/dvystrcil/vt350/blob/main/platform/freecad/builtin_support.py) draws all three on a parameter sheet, so they stay editable. Its `check()`
-measures the empty layers, the room at the sides and the way out.
-It leaves their tops open, so draw the closed top yourself when the underside is flat.
+[`builtin_support.py`](print_preflight/chain/builtin_support.py) draws all three on a parameter sheet, so they stay editable. It draws them
+solid: the slicer fills them loosely and closes the top. For a curve or an edge, `closed=False` draws the bare walls of the table above.
+Its `check()` measures the empty layers, an open top, the room at the sides and the way out. [The README](README.md#supports-that-break-off) shows how to use it.
 
 ### Fins with teeth: for a tall thin wall, or a side that leans out
 
