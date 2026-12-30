@@ -114,6 +114,33 @@ class Teardrop(unittest.TestCase):
         new, _ = td.teardrop(b, UP, **P)
         self.assertEqual(td.missing(new, UP, **P), [])
 
+    def test_leaning_end_face(self):
+        """a bore ending on a face that leans out over it: the point runs out through that face too, no skin left in it"""
+        lean = Part.Face(Part.makePolygon([V(-15, -10, 0), V(8, -10, 0), V(13, -10, 20), V(-15, -10, 20), V(-15, -10, 0)])).extrude(V(0, 20, 0))
+        b = lean.cut(Part.makeCylinder(0.4, 60, V(-30, 0, 10), V(1, 0, 0)))
+        new, _ = td.teardrop(b, UP, **P)
+        z = 10 + 0.4 + 0.1; x = 8 + z / 4                                # the face there, halfway up the point
+        self.assertFalse(solid_at(new, V(x - 0.012, 0, z), 0.01))
+        self.assertEqual(td.missing(new, UP, **P), [])
+        self.assertEqual(len(new.Solids), 1)
+
+    def test_blind_and_stepped_ends_stay(self):
+        """a bore's closed end, or the step down to a narrower one, isn't dug into"""
+        blind = block().cut(Part.makeCylinder(2.75, 20, V(-20, 0, 10), V(1, 0, 0)))
+        step = blind.cut(Part.makeCylinder(1.0, 40, V(-20, 0, 10), V(1, 0, 0)))
+        for b in (blind, step):
+            new, _ = td.teardrop(b, UP, **P)
+            self.assertTrue(solid_at(new, V(0.05, 0, 10 + 2.6)))
+            self.assertTrue(solid_at(new, V(0.05, 0, 10 + 2.85)))
+
+    def test_the_numbers_say_what_was_cut(self):
+        """exact(), which the workbench draws its sketches from, gives the same point as the cutter, ends included"""
+        for sh in (block().cut(Part.makeCylinder(2.75, 40, V(-20, 0, 10), V(1, 0, 0))), block().cut(Part.makeCylinder(2.75, 20, V(-20, 0, 10), V(1, 0, 0)))):
+            cut = [c for _, c in td.classify(sh, UP, **P) if c is not None]; num = td.exact(sh, UP, **P)
+            self.assertEqual((len(cut), len(num)), (1, 1)); n = num[0]
+            again = td.point(n["start"], n["axis"], UP, n["r"], n["length"], n["apex"])
+            self.assertAlmostEqual(cut[0].cut(again).Volume + again.cut(cut[0]).Volume, 0, places=6)
+
     def test_profile(self):
         """the settings from a printer's print profile"""
         import json, tempfile
