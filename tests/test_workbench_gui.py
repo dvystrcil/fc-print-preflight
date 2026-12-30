@@ -216,15 +216,12 @@ class Window(unittest.TestCase):
         """test_copy.sh: with WB_COPY, nothing may be loaded from a checkout"""
         if not os.environ.get("WB_COPY"): return
         where.chain(); where.orient(); home = os.path.realpath(os.environ["WB_COPY"]) + os.sep; got = {n: os.path.realpath(m.__file__) for n, m in list(sys.modules.items()) if n.split(".")[0] == "print_preflight" and getattr(m, "__file__", None)}
-        self.assertGreater(len(got), 15); self.assertEqual({n: f for n, f in got.items() if not f.startswith(home)}, {}); self.assertFalse(os.path.exists(where.CHECKOUT)); self.assertEqual(where.profile(), os.environ["PRINT_PROFILE"])
+        self.assertGreater(len(got), 15); self.assertEqual({n: f for n, f in got.items() if not f.startswith(home)}, {}); self.assertEqual(where.profile(), os.environ["PRINT_PROFILE"])
 
     def no_printer(self):
-        """as in a new installation: nothing chosen, no PRINT_PROFILE, no checkout"""
-        env, home = os.environ.pop("PRINT_PROFILE", None), where.CHECKOUT; where.CHECKOUT = "/nowhere/print-profile.json"; where.set_profile("")
-        def back():
-            where.CHECKOUT = home
-            if env: os.environ["PRINT_PROFILE"] = env
-        self.addCleanup(back)
+        """as in a new installation: nothing chosen, no PRINT_PROFILE"""
+        env = os.environ.pop("PRINT_PROFILE", None); where.set_profile("")
+        if env: self.addCleanup(os.environ.__setitem__, "PRINT_PROFILE", env)
 
     def panel(self): spin(10); return printerpanel.PrinterPanel.shown
 
@@ -241,11 +238,6 @@ class Window(unittest.TestCase):
     def test_every_button_asks_first(self):
         self.no_printer()
         for n in ("Sizes", "Note", "Layers", "Check", "Apply", "Export"): printerpanel.PrinterPanel.shown = None; self.open("PrintPreflight_" + n); self.assertIsNotNone(self.panel(), n); self.panel().reject(); spin(5)
-
-    def test_a_linked_checkout_keeps_its_printer_and_is_never_asked(self):
-        """the owner's setup: nothing chosen, the folder linked from the repository"""
-        self.no_printer(); where.CHECKOUT = os.path.join(self.t.name, "print-profile.json"); shutil.copy(PROFILE, where.CHECKOUT); printerpanel.PrinterPanel.shown = None
-        self.open("PrintPreflight_Check"); self.assertIsNone(self.panel()); self.assertEqual(where.profile(), where.CHECKOUT); kept = where.CHECKOUT; where.CHECKOUT = "/nowhere"; self.assertEqual(where.profile(), kept, "remembered")
 
     def test_changing_the_printer_makes_a_copy_and_comes_back(self):
         before = open(PROFILE, "rb").read(); self.open("PrintPreflight_Check"); checkpanel.CheckPanel.shown.choose(); spin(20); p = self.panel(); self.assertIn("stays as it is", p.head.text()); shot("22-change-printer"); p.reject(); spin(40); self.assertEqual(where.profile(), PROFILE)

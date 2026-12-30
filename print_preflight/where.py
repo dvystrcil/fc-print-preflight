@@ -2,7 +2,6 @@
 import os
 
 HERE = os.path.dirname(os.path.realpath(__file__))
-CHECKOUT = os.path.realpath(os.path.join(HERE, "../../../cad/data/print-profile.json"))      # there when the folder is linked from vt350
 PREFS = "User parameter:BaseApp/Preferences/Mod/PrintPreflight"
 
 
@@ -26,11 +25,10 @@ def _prefs():
 
 
 def printer():
-    """(the print profile's path, ""), or (None, why the chosen one can't be used; "" when nobody chose yet). In this order: chosen in
-    the Printer form, PRINT_PROFILE, the checkout this folder is linked from (then remembered, so it stays when the folder moves)"""
+    """(the print profile's path, ""), or (None, why the chosen one can't be used; "" when nobody chose yet). Chosen in
+    the Printer form comes first, then PRINT_PROFILE"""
     from . import printer as pr
     p = _prefs().GetString("Profile", "") or os.environ.get("PRINT_PROFILE")
-    if not p and os.path.isfile(CHECKOUT): p = CHECKOUT; set_profile(p)
     bad = pr.unusable(p) if p else ""
     return (None, bad) if bad or not p else (p, "")
 

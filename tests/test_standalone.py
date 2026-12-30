@@ -11,8 +11,6 @@ WB = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); PACK = os.path
 SHARED = ("floating", "meshcheck", "printchamfer", "printnote", "teardrop")
 KNOWN = {"FreeCAD", "FreeCADGui", "Mesh", "MeshPart", "Part", "Sketcher", "PySide", "shiboken6", "pivy", "numpy", "shapely"}      # what FreeCAD brings
 
-ALLOWED = {"print_preflight/where.py": "the owner's printer: the profile of the vt350 checkout the folder is linked from. A copy hasn't got it, and asks"}
-
 def code(): return sorted(glob.glob(PACK + "/**/*.py", recursive=True)) + [os.path.join(WB, "InitGui.py")]
 def rel(p): return os.path.relpath(p, WB)
 
@@ -38,9 +36,9 @@ class Standalone(unittest.TestCase):
 
     def test_nothing_in_the_folder_reaches_outside_it(self):
         """the tests, the example and the scripts too, not only the buttons: a plain copy must be able to run and change all of it.
-        A module nobody brings, or a path with ../ that leads out, fails here. ALLOWED says what may, and why.
+        A module nobody brings, or a path with ../ that leads out, fails here.
         It reads the text, so a path built in another way (dirname of dirname) gets past it: running the tests from a plain copy is the full proof"""
-        mine = {os.path.basename(p)[:-3] for p in glob.glob(WB + "/tests/*.py")}; ok = KNOWN | set(sys.stdlib_module_names) | {"print_preflight"} | mine; bad, used = [], set()
+        mine = {os.path.basename(p)[:-3] for p in glob.glob(WB + "/tests/*.py")}; ok = KNOWN | set(sys.stdlib_module_names) | {"print_preflight"} | mine; bad = []
         for d, ds, fs in walk():
             for n in fs:
                 p = os.path.join(d, n)
@@ -49,9 +47,8 @@ class Standalone(unittest.TestCase):
                 with open(p, encoding="utf-8") as f: text = re.sub(r"""["'],\s*["']""", "/", f.read())      # join("..", "..", "x") reads as ../../x
                 for out in re.findall(r"(?:\.\./)+[\w./-]*", text):
                     if os.path.realpath(os.path.join(d, out)).startswith(os.path.realpath(WB)): continue
-                    if rel(p) in ALLOWED: used.add(rel(p))
-                    else: bad.append(f"{rel(p)}: {out}")
-        self.assertEqual(bad, []); self.assertEqual(used, set(ALLOWED), "an exception nobody needs any more")
+                    bad.append(f"{rel(p)}: {out}")
+        self.assertEqual(bad, [])
 
     def test_nothing_goes_on_the_shared_import_path(self):
         """another addon may have a module called layers too"""
