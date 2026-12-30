@@ -31,5 +31,6 @@ CI has no FreeCAD, so say in the pull request which of 2 and 3 you ran.
 
 ## Releases
 
-vt350 holds a fixed copy of one release in `platform/freecad-workbench`. Its CI fails when that copy differs from the release. So change the code here, make a
-release (the version is in `package.xml`, the tag is `v` and that version), then move vt350 to it with a pull request there.
+This is the only copy. Other projects load it from a clone beside theirs, or from the folder that `PRINT_PREFLIGHT` names. The version is in `package.xml`, and the
+tag is `v` and that version. vt350 names the oldest release it works with in `platform/chain/preflight-release.json` (`expects`), and its CI takes exactly that one. When a
+script there needs something newer, make a release here, then change that line there.
