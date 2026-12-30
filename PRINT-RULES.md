@@ -106,6 +106,7 @@ The top of a bore lying flat is a bridge, and it sags.
 - **Never draw a point by hand, and never make it steeper to satisfy a slicer's support warning.** A steep 45° to 55°
   point leaves a tall notch over the hole. Look at how wide the gap is in that layer instead.
 - A tilted bore gets the same point once its upper wall is flatter than `teardrop.overhang_deg`.
+- The point runs out through an open end of the bore, also where that face leans out over it. A closed end stays as it is.
 - An upright bore that ends in a roof gets a cone over it, at `teardrop.flank_deg`. That angle is for these cones only.
   The cone needs `wall.min_floor_layers` of plastic above its tip. Without that room the roof stays flat, and Print Check warns you. A small
   flat roof prints well. Make the part thicker above a large one.

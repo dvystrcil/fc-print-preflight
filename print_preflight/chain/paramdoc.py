@@ -20,6 +20,9 @@
 # take whole (a 3 mm end with two 1.5 rounds) is refused: its length and both radii would have to agree exactly, so one
 # of the three could no longer drive the sketch (the solver calls it redundant). Leave a straight of 0.05 or more.
 #
+# polygon() is outline() for edges at any angle (an arm's planform, a sloped side), same corners, same rounds; groove() cuts
+# a sketch revolved round its own vertical axis.
+#
 # What stays out of the history, by design: print preparation (teardrops, print chamfers, the cast rounds). Those depend on
 # the print orientation and the printer's profile, and OCC refuses some of them on some shapes (LESSONS.md); a feature
 # that fails mid-tree breaks every edit after it. A part's script applies them to the body's result and saves that as a
@@ -194,6 +197,93 @@ def outline(body, name, placement, corners):
         k = sk.addConstraint(Sketcher.Constraint("Radius", arc, _v(rs[i])))
         _bind(sk, k, rs[i], f"{name}_r{i}")
     return sk
+
+
+def polygon(body, name, placement, corners):
+    """A closed outline with edges at any angle, its corners counter-clockwise in the sketch, each ((x, y), r) as in
+    outline(). Fully constrained: each corner is a construction point placed by its distances from the origin, each edge
+    runs through its two corners, each round is a radius tangent to both its edges (so a corner's x and y stay on the
+    sheet even where the round takes the corner itself off the outline)."""
+    pts = [V(_v(x), _v(y), 0) for (x, y), r in corners]
+    n = len(pts)
+    if sum(pts[i].x * pts[(i + 1) % n].y - pts[(i + 1) % n].x * pts[i].y for i in range(n)) <= 0:
+        raise ValueError(f"polygon {name}: the corners must run counter-clockwise in the sketch")
+    rs = [r for _, r in corners]
+    din = [(pts[i] - pts[i - 1]).normalize() for i in range(n)]
+    dout = [din[(i + 1) % n] for i in range(n)]
+    turn = [math.atan2(din[i].cross(dout[i]).z, din[i].dot(dout[i])) for i in range(n)]
+    cut = [(_v(rs[i]) * math.tan(abs(turn[i]) / 2)) if rs[i] else 0.0 for i in range(n)]     # what each round takes off its edges
+    for i in range(n):
+        j = (i + 1) % n
+        if abs(turn[i]) < 1e-6:
+            raise ValueError(f"polygon {name}: corner {i} {pts[i]} lies on a straight line")
+        if (pts[j] - pts[i]).Length - cut[i] - cut[j] < 0.05:
+            raise ValueError(f"polygon {name}: edge {i} ({pts[i]} -> {pts[j]}) is all rounds (or under 0.05 long between "
+                             f"them): shrink a round to leave a straight.")
+    sk = _sketch(body, name, placement)
+    lines = [sk.addGeometry(Part.LineSegment(pts[i] + dout[i] * cut[i], pts[(i + 1) % n] - dout[i] * cut[(i + 1) % n]), False)
+             for i in range(n)]
+    arcs = {}
+    for i in range(n):
+        if not cut[i]:
+            continue
+        r, left = _v(rs[i]), turn[i] > 0
+        p_in, p_out = pts[i] - din[i] * cut[i], pts[i] + dout[i] * cut[i]
+        centre = p_in + V(-din[i].y, din[i].x, 0) * (r if left else -r)
+        s, e = (p_in, p_out) if left else (p_out, p_in)
+        a0, a1 = (math.atan2(q.y - centre.y, q.x - centre.x) for q in (s, e))
+        while a1 <= a0:
+            a1 += 2 * math.pi
+        arcs[i] = (sk.addGeometry(Part.ArcOfCircle(Part.Circle(centre, V(0, 0, 1), r), a0, a1), False), 1 if left else 2, 2 if left else 1)
+    for i in range(n):
+        line_in, line_out = lines[i - 1], lines[i]
+        if i not in arcs:
+            sk.addConstraint(Sketcher.Constraint("Coincident", line_in, 2, line_out, 1))
+            geo, pos = line_out, 1
+        else:
+            geo, pos = sk.addGeometry(Part.Point(pts[i]), True), 1
+            sk.addConstraint(Sketcher.Constraint("PointOnObject", geo, 1, line_in))
+            sk.addConstraint(Sketcher.Constraint("PointOnObject", geo, 1, line_out))
+            arc, pin, pout = arcs[i]
+            sk.addConstraint(Sketcher.Constraint("Tangent", line_in, 2, arc, pin))
+            sk.addConstraint(Sketcher.Constraint("Tangent", arc, pout, line_out, 1))
+            _bind(sk, sk.addConstraint(Sketcher.Constraint("Radius", arc, _v(rs[i]))), rs[i], f"{name}_r{i}")
+        _distance(sk, "DistanceX", geo, pos, corners[i][0][0], f"{name}_c{i}_x")
+        _distance(sk, "DistanceY", geo, pos, corners[i][0][1], f"{name}_c{i}_y")
+    return sk
+
+
+def _turn(body, kind, sketch, name, angle):
+    g = body.newObject(f"PartDesign::{kind}", name)
+    g.Profile = sketch
+    g.ReferenceAxis = (sketch, ["V_Axis"])
+    if angle < 360.0:
+        if hasattr(g, "SideType"): g.SideType = "Symmetric"       # 26.3
+        else: g.Midplane = True
+    g.Angle = angle
+    sketch.Visibility = False
+    return g
+
+
+def groove(body, sketch, name=None, angle=360.0):
+    """Cut the sketch revolved round its own vertical axis (the sketch's y axis, through its origin): a full turn, or
+    `angle` degrees, half to each side of the sketch."""
+    return _turn(body, "Groove", sketch, name or f"Groove_{sketch.Name}", angle)
+
+
+def revolve(body, sketch, name=None, angle=360.0):
+    """groove()'s opposite: the same turn, added."""
+    return _turn(body, "Revolution", sketch, name or f"Revolve_{sketch.Name}", angle)
+
+
+def boolean(body, tools, kind="Cut", name=None):
+    """Cut (or Fuse, Common) whole bodies from this one, as a feature of its tree: for a cutter that needs shaping of
+    its own first. Add it when `body` already has a solid."""
+    b = body.newObject("PartDesign::Boolean", name or kind)
+    b.Type = kind
+    b.setObjects(tools)
+    for t in tools: t.Visibility = False
+    return b
 
 
 def circles(body, name, placement, centres, r):

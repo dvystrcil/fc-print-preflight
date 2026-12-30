@@ -22,6 +22,7 @@
 # - upright, ending in a roof (blind from below, a counterbore's step, a pocket's ceiling): the roof is a bridge. A
 #   cone over it, flanks at `flank_deg` (steep: a shallow cone would still span the roof), down to the next bore up the axis if there is one (a counterbore's annulus)
 #   or to a point ("roof", "cone").
+# The point runs out through an open end by `apex`, so a leaning end face keeps no skin over it.
 # A counterbore is two bores; each gets its point over its own length, so the larger one's stops at its floor.
 # `exclude(centre, axis, r)` -> True keeps a bore round (a magnet pocket, a press fit, an upstream part): "excluded".
 # Never saves anything; the input is untouched.
@@ -88,6 +89,14 @@ def _solid_at(sh, p, r=0.02):
     return Part.makeSphere(r, p).common(sh).Volume > 1e-9
 
 
+def _run_out(sh, foot, a, t0, t1, up, r, apex):
+    """the point's stretch of the axis: the bore's own, and `apex` further at each end that is open, so it also cuts
+    through a face that leans out over the bore's end. A closed end, or the step to a narrower bore, stays"""
+    t = up - a * up.dot(a); t.normalize()
+    shut = lambda s, d: _solid_at(sh, foot + a * (s + d * 0.05) + t * (r * 0.95))
+    return t0 - (0.0 if shut(t0, -1) else apex), t1 + (0.0 if shut(t1, 1) else apex)
+
+
 def classify(sh, up, flank_deg, apex, overhang_deg, exclude=None, room=None):
     """[(report, cutter or None)] for every bore of sh, as teardrop() would treat it. room: a cone that would leave less than this many mm
     of plastic above it isn't made, and the report's action is "no room". Without it every roof gets its cone"""
@@ -125,7 +134,7 @@ def _classify(sh, up, flank_deg, apex, overhang_deg, exclude=None, room=None):
             rep = dict(r=round(r, 3), axis=tuple(round(x, 4) for x in ax), centre=tuple(round(x, 3) for x in mid), length=round(t1 - t0, 3))
             cut = None; num = dict(kind="point", start=foot + a * t0, axis=a, r=r, length=t1 - t0, apex=apex, centre=mid)
             if c < TOL:
-                rep["kind"] = "flat"; cut = point(foot + a * t0, a, up, r, t1 - t0, apex)
+                rep["kind"] = "flat"; s0, s1 = _run_out(sh, foot, a, t0, t1, up, r, apex); num.update(start=foot + a * s0, length=s1 - s0); cut = point(foot + a * s0, a, up, r, s1 - s0, apex)
             elif c > 1 - TOL:
                 e = foot + a * (t1 if a.dot(up) > 0 else t0)            # the bore's upper end
                 # material just above it, near the rim (a counterbore's annulus) or on the axis (a blind roof)
@@ -141,7 +150,8 @@ def _classify(sh, up, flank_deg, apex, overhang_deg, exclude=None, room=None):
             else:
                 rep["kind"] = "tilted"
                 wall = 90.0 - math.degrees(math.acos(c))              # the upper wall's angle from horizontal
-                if wall < overhang_deg: cut = point(foot + a * t0, a, up, r, t1 - t0, apex)
+                if wall < overhang_deg:
+                    s0, s1 = _run_out(sh, foot, a, t0, t1, up, r, apex); num.update(start=foot + a * s0, length=s1 - s0); cut = point(foot + a * s0, a, up, r, s1 - s0, apex)
             if exclude is not None and exclude(mid, ax, r):
                 rep["action"] = "excluded"; cut = None
             elif room is not None and num["kind"] == "cone" and not _has_room(sh, e, ax, r, r_in, h, room):

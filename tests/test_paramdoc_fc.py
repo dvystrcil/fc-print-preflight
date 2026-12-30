@@ -158,7 +158,91 @@ class Sketches(unittest.TestCase):
             FreeCAD.closeDocument(d2.Name)
 
 
-s = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(c) for c in (Params, Sketches))
+class PolygonAndGroove(unittest.TestCase):
+    """polygon(): an outline with edges at any angle; groove(): a cut revolved round the sketch's own vertical axis"""
+
+    def setUp(self):
+        self.doc = FreeCAD.newDocument("t_poly")
+        self.P = pd.params(self.doc, {"WID": 30.0, "HGT": 20.0, "SKEW": 8.0, "RAD_A": 4.0, "RAD_C": 3.0, "THK": 5.0, "GR_IN": 6.0})
+        self.body = self.doc.addObject("PartDesign::Body", "Body")
+
+    def tearDown(self):
+        FreeCAD.closeDocument(self.doc.Name)
+
+    def corners(self):
+        P = self.P        # a sheared slab with a notch: slanted edges, a convex and a concave round, a zero coordinate
+        return [((0.0, 0.0), None), ((P.WID, 0.0), P.RAD_A), ((P.WID + P.SKEW, P.HGT), None),
+                ((P.WID / 2, P.HGT / 2), P.RAD_C), ((P.SKEW, P.HGT), None)]
+
+    @staticmethod
+    def area(pts, rounds):
+        a = sum(p[0] * q[1] - q[0] * p[1] for p, q in zip(pts, pts[1:] + pts[:1])) / 2
+        for i, r in rounds:
+            p, c, q = pts[i - 1], pts[i], pts[(i + 1) % len(pts)]
+            u, w = (c[0] - p[0], c[1] - p[1]), (q[0] - c[0], q[1] - c[1])
+            t = math.atan2(u[0] * w[1] - u[1] * w[0], u[0] * w[0] + u[1] * w[1])      # the turn, + = convex
+            a -= math.copysign(r * r * (math.tan(abs(t) / 2) - abs(t) / 2), t)
+        return a
+
+    def expected(self, wid=30.0, r1=4.0):
+        return self.area([(0, 0), (wid, 0), (wid + 8, 20), (wid / 2, 10), (8, 20)], [(1, r1), (3, 3.0)])
+
+    def test_slanted_outline_is_fully_constrained_and_follows_the_sheet(self):
+        sk = pd.polygon(self.body, "Poly", pd.frame(V(), V(1, 0, 0), V(0, 1, 0)), self.corners())
+        pd.pad(self.body, sk, self.P.THK)
+        self.doc.recompute()
+        self.assertTrue(sk.FullyConstrained, f"DoF {sk.DoF}")
+        self.assertEqual((list(sk.ConflictingConstraints), list(sk.RedundantConstraints)), ([], []))
+        self.assertAlmostEqual(self.body.Shape.Volume, 5 * self.expected(), places=4)
+        self.P.set("WID", 36.0); self.P.set("RAD_A", 2.0); self.doc.recompute()
+        self.assertTrue(self.body.Shape.isValid())
+        self.assertAlmostEqual(self.body.Shape.Volume, 5 * self.expected(36.0, 2.0), places=4)
+
+    def test_a_round_too_big_for_its_edges_is_refused(self):
+        with self.assertRaises(ValueError) as cm:
+            pd.polygon(self.body, "Bad", pd.frame(V(), V(1, 0, 0), V(0, 1, 0)),
+                       [((0, 0), 6.0), ((10, 0), 6.0), ((10, 10), None), ((0, 10), None)])
+        self.assertIn("edge 0", str(cm.exception))
+
+    def test_clockwise_is_refused(self):
+        with self.assertRaises(ValueError):
+            pd.polygon(self.body, "Cw", pd.frame(V(), V(1, 0, 0), V(0, 1, 0)), [((0, 0), None), ((0, 9), None), ((9, 0), None)])
+
+    def test_groove_cuts_a_ring_and_follows_the_sheet(self):
+        P = self.P
+        disc = pd.circles(self.body, "Disc", pd.frame(V(), V(1, 0, 0), V(0, 1, 0)), [(0.0, 0.0)], 20.0)
+        pd.pad(self.body, disc, 10.0)
+        sk = pd.polygon(self.body, "Ring", pd.frame(V(), V(1, 0, 0), V(0, 0, 1)),
+                        [((P.GR_IN, -1.0), None), ((P.GR_IN + 4, -1.0), None), ((P.GR_IN + 4, 3.0), None), ((P.GR_IN, 3.0), None)])
+        pd.groove(self.body, sk); self.doc.recompute()
+        ring = lambda r: math.pi * ((r + 4) ** 2 - r * r) * 3
+        self.assertAlmostEqual(self.body.Shape.Volume, math.pi * 4000 - ring(6), places=3)
+        P.set("GR_IN", 9.0); self.doc.recompute()
+        self.assertAlmostEqual(self.body.Shape.Volume, math.pi * 4000 - ring(9), places=3)
+
+    def test_a_part_turn_groove_cuts_only_its_own_side(self):
+        V = FreeCAD.Vector
+        pd.pad(self.body, pd.polygon(self.body, "Half_block", pd.frame(V(), V(1, 0, 0), V(0, 1, 0)), [((-20, -20), None), ((20, -20), None), ((20, 20), None), ((-20, 20), None)]), 10.0)
+        self.doc.recompute(); v0 = self.body.Shape.Volume
+        sk = pd.polygon(self.body, "Half_ring", pd.frame(V(), V(0, 1, 0), V(0, 0, 1)), [((5, -1), None), ((8, -1), None), ((8, 4), None), ((5, 4), None)])
+        pd.groove(self.body, sk, angle=180.0); self.doc.recompute(); s = self.body.Shape
+        self.assertAlmostEqual(v0 - s.Volume, math.pi * (64 - 25) * 4 / 2, delta=0.5)
+        self.assertFalse(s.isInside(V(0, 6.5, 2), 1e-6, True)); self.assertTrue(s.isInside(V(0, -6.5, 2), 1e-6, True))
+
+    def test_boolean_cuts_a_shaped_body_and_follows_the_sheet(self):
+        P = self.P
+        pd.pad(self.body, pd.circles(self.body, "Disc2", pd.frame(V(), V(1, 0, 0), V(0, 1, 0)), [(0.0, 0.0)], 20.0), 10.0)
+        tool = self.doc.addObject("PartDesign::Body", "Tool")
+        sk = pd.polygon(tool, "Tool_ring", pd.frame(V(), V(1, 0, 0), V(0, 0, 1)),
+                        [((P.GR_IN, -1.0), None), ((P.GR_IN + 4, -1.0), None), ((P.GR_IN + 4, 3.0), None), ((P.GR_IN, 3.0), None)])
+        pd.revolve(tool, sk, angle=180.0); pd.boolean(self.body, [tool]); self.doc.recompute()
+        half = lambda r: math.pi * ((r + 4) ** 2 - r * r) * 3 / 2
+        self.assertAlmostEqual(self.body.Shape.Volume, math.pi * 4000 - half(6), places=3)
+        P.set("GR_IN", 9.0); self.doc.recompute()
+        self.assertAlmostEqual(self.body.Shape.Volume, math.pi * 4000 - half(9), places=3)
+
+
+s = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(c) for c in (Params, Sketches, PolygonAndGroove))
 try: ok = unittest.TextTestRunner(stream=sys.stdout, verbosity=1).run(s).wasSuccessful()
 except Exception: traceback.print_exc(file=sys.stdout); ok = False
 sys.stdout.flush(); os._exit(0 if ok else 1)
