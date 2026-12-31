@@ -285,6 +285,23 @@ thick, at each corner of the foot.
 - **Set *Elephant foot compensation* to 0 when the ears are drawn.** It trims the first layer on both sides of the gap: at 0.1, a gap drawn
   0.05 wide was 0.25 in the G-code.
 
+**A tall, thin part that rocks or has ripples: hold its base and print it slower.** One real part has shown this: a sleeve 128 x 26 mm on
+the bed and 195 mm tall, with walls about 2 mm thick, in PETG. The first print rocked on a flat table and its walls had ripples. These settings
+gave a flat base and clean walls, with no fins:
+
+| Setting | First print | Second print |
+|---|---|---|
+| Mouse ears | none | round both ends, 0.15 mm from the part |
+| Brim | 9 mm, outer only, 0.1 mm gap | the same, 0.15 mm gap |
+| Elephant foot compensation | 0.1 | 0 |
+| Bed | 75 °C | 80 °C |
+| First layer | 150 to 200 mm/s | 50 mm/s |
+| Walls and infill | 200 to 700 mm/s | 80 mm/s |
+| Acceleration | 15150 mm/s² | 3000 mm/s² |
+
+Everything changed at once, and the second part also had a window in its back wall. So this doesn't show which setting did it, or whether you need
+them all. The print took 5 h 43 min instead of 3 h 26 min. The brim works here because there are no fins for it to tie to the part.
+
 [`brace.py`](print_preflight/chain/brace.py) draws the fin for your part, and its `check()` measures every layer. [The README](README.md#fins-that-break-off) shows how to use it.
 
 ### Export and slice
